@@ -20,6 +20,9 @@ INSTALLED_APPS = [
     "apps.identity.apps.IdentityConfig",
     "apps.organizations.apps.OrganizationsConfig",
     "apps.branches.apps.BranchesConfig",
+    "apps.customers.apps.CustomersConfig",
+    "apps.devices.apps.DevicesConfig",
+    "apps.repairs.apps.RepairsConfig",
     "apps.audit.apps.AuditConfig",
 ]
 

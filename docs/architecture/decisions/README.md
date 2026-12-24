@@ -38,3 +38,4 @@ Decisions should be documented and reviewed rather than silently changed.
 | [ADR-021](ADR-021-customer-support-and-service-recovery-architecture.md) | Customer Support, Complaints, and Service Recovery Architecture | Accepted |
 | [ADR-022](ADR-022-reporting-analytics-and-operational-intelligence-architecture.md) | Reporting, Analytics, and Operational Intelligence Architecture | Accepted |
 | [ADR-023](ADR-023-branch-context-resolution-and-request-propagation.md) | Branch Context Resolution and Request Propagation | Accepted |
+| [ADR-024](ADR-024-customer-device-and-repair-order-intake-model.md) | Customer, Device, and Repair Order Intake Model | Accepted |
