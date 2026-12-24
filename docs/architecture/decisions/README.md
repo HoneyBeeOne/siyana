@@ -37,3 +37,4 @@ Decisions should be documented and reviewed rather than silently changed.
 | [ADR-020](ADR-020-customer-communication-and-notification-architecture.md) | Customer Communication and Notification Architecture | Accepted |
 | [ADR-021](ADR-021-customer-support-and-service-recovery-architecture.md) | Customer Support, Complaints, and Service Recovery Architecture | Accepted |
 | [ADR-022](ADR-022-reporting-analytics-and-operational-intelligence-architecture.md) | Reporting, Analytics, and Operational Intelligence Architecture | Accepted |
+| [ADR-023](ADR-023-branch-context-resolution-and-request-propagation.md) | Branch Context Resolution and Request Propagation | Accepted |
