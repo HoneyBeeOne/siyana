@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}New repair intake · Siyana{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <p>{{ organization.name }} / {{ branch.name }}</p>
+    <h1>Receive a device</h1>
+    <p>Register the customer, device, and reported issue. Inspection and repair work are separate steps.</p>
+</section>
+
+{% if messages %}
+    {% for message in messages %}
+        <div role="status">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+{% if created_order %}
+    <section aria-labelledby="created-heading">
+        <h2 id="created-heading">Intake created</h2>
+        <p>Reference: <strong>{{ created_order.public_id }}</strong></p>
+        <p>Customer: {{ created_order.customer.display_name }}</p>
+        <p>Device: {{ created_order.device }}</p>
+    </section>
+{% endif %}
+
+<form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+        <div role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <fieldset>
+        <legend>Customer</legend>
+        <div class="form-field">
+            {{ form.customer_id.label_tag }}
+            {{ form.customer_id }}
+            {% for error in form.customer_id.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+        </div>
+        <p>Or register a new customer:</p>
+        {% for field in form %}
+            {% if field.name == "customer_name" or field.name == "customer_phone_number" or field.name == "customer_email" %}
+                <div class="form-field">
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {% for error in field.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+                </div>
+            {% endif %}
+        {% endfor %}
+    </fieldset>
+
+    <fieldset>
+        <legend>Device</legend>
+        <div class="form-field">
+            {{ form.device_id.label_tag }}
+            {{ form.device_id }}
+            {% for error in form.device_id.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+        </div>
+        <p>Or register a new device:</p>
+        {% for field in form %}
+            {% if field.name == "manufacturer" or field.name == "device_model" or field.name == "imei" or field.name == "serial_number" or field.name == "color" or field.name == "storage_capacity" %}
+                <div class="form-field">
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {% for error in field.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+                </div>
+            {% endif %}
+        {% endfor %}
+    </fieldset>
+
+    <fieldset>
+        <legend>Reported issue</legend>
+        <div class="form-field">
+            {{ form.customer_reported_issue.label_tag }}
+            {{ form.customer_reported_issue }}
+            {% for error in form.customer_reported_issue.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+        </div>
+    </fieldset>
+
+    <button type="submit">Create repair intake</button>
+</form>
+{% endblock %}
