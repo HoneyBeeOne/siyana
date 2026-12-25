@@ -16,6 +16,16 @@ urlpatterns = [
         name="order_detail",
     ),
     path(
+        "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/<uuid:public_id>/quotations/new/",
+        views.quotation_draft,
+        name="quotation_create",
+    ),
+    path(
+        "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/<uuid:public_id>/quotations/<uuid:quotation_public_id>/revisions/<int:revision_number>/edit/",
+        views.quotation_draft,
+        name="quotation_edit",
+    ),
+    path(
         "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/<uuid:public_id>/tasks/new/",
         views.repair_task_create,
         name="task_create",

@@ -25,21 +25,33 @@ from apps.repairs.forms import (
     DiagnosticTestForm,
     InspectionActivityForm,
     ObservationForm,
+    QuotationItemEditFormSet,
+    QuotationItemFormSet,
+    QuotationTermsForm,
     RepairOrderIntakeForm,
     RepairTaskForm,
 )
-from apps.repairs.models import InspectionActivity, RepairOrder, RepairTask
+from apps.repairs.models import (
+    InspectionActivity,
+    QuotationItem,
+    QuotationRevision,
+    RepairOrder,
+    RepairTask,
+)
 from apps.repairs.selectors.orders import get_repair_order, get_repair_orders
 from apps.repairs.services import (
+    QUOTATIONS_MANAGE_PERMISSION,
     TASKS_MANAGE_PERMISSION,
     add_diagnostic_finding,
     add_diagnostic_test,
     add_observation,
     cancel_repair_task,
     create_inspection_activity,
+    create_quotation_draft,
     create_repair_order_intake,
     create_repair_task,
     transition_inspection_activity,
+    update_quotation_draft,
 )
 
 REPAIR_INSPECT_PERMISSION = "repairs.inspect"
@@ -125,6 +137,16 @@ def repair_order_detail(request, organization_id, branch_id, public_id):
             "tasks_manage": has_organization_permission(
                 context=organization_context, permission_code=TASKS_MANAGE_PERMISSION
             ),
+            "quotation_revisions": QuotationRevision.objects.filter(
+                quotation__repair_order=order,
+                quotation__organization=organization_context.organization,
+                quotation__branch=branch_context.branch,
+            )
+            .select_related("quotation", "created_by")
+            .prefetch_related("items__task"),
+            "quotations_manage": has_organization_permission(
+                context=organization_context, permission_code=QUOTATIONS_MANAGE_PERMISSION
+            ),
             "repair_tasks": order.tasks.filter(
                 organization=organization_context.organization, branch=branch_context.branch
             ).select_related("created_by").prefetch_related("findings"),
@@ -133,6 +155,141 @@ def repair_order_detail(request, organization_id, branch_id, public_id):
             )
             .select_related("performed_by")
             .prefetch_related("observations", "tests", "findings"),
+        },
+    )
+
+
+@login_required
+def quotation_draft(
+    request, organization_id, branch_id, public_id, quotation_public_id=None, revision_number=None
+):
+    organization_context = resolve_organization_context(
+        user=request.user, organization_id=organization_id
+    )
+    branch_context = resolve_branch_context(
+        organization_context=organization_context, branch_id=branch_id
+    )
+    require_organization_permission(
+        context=organization_context, permission_code=REPAIR_INSPECT_PERMISSION
+    )
+    order = get_repair_order(
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+        public_id=public_id,
+    )
+    if order is None:
+        raise Http404
+    require_organization_permission(
+        context=organization_context, permission_code=QUOTATIONS_MANAGE_PERMISSION
+    )
+
+    revision = None
+    if quotation_public_id is not None:
+        revision = (
+            QuotationRevision.objects.filter(
+                quotation__public_id=quotation_public_id,
+                revision_number=revision_number,
+                quotation__repair_order=order,
+                quotation__organization=organization_context.organization,
+                quotation__branch=branch_context.branch,
+            )
+            .select_related("quotation")
+            .first()
+        )
+        if revision is None:
+            raise Http404
+        if revision.status != QuotationRevision.Status.DRAFT:
+            raise Http404
+
+    formset_class = QuotationItemEditFormSet if revision is not None else QuotationItemFormSet
+    formset = formset_class(
+        request.POST or None,
+        instance=revision or QuotationRevision(),
+        queryset=revision.items.all() if revision else QuotationItem.objects.none(),
+        prefix="items",
+    )
+    allowed_tasks = RepairTask.objects.filter(
+        repair_order=order,
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+        status=RepairTask.Status.IDENTIFIED,
+    ).order_by("created_at", "pk")
+    for item_form in formset.forms:
+        item_form.fields["task"].queryset = allowed_tasks
+    terms_form = QuotationTermsForm(
+        request.POST or None,
+        initial={"terms": revision.terms if revision else ""},
+        prefix="quotation",
+    )
+
+    if request.method == "POST" and formset.is_valid() and terms_form.is_valid():
+        items = []
+        for item_form in formset.forms:
+            data = getattr(item_form, "cleaned_data", {})
+            if not data or data.get("DELETE") or not data.get("task"):
+                continue
+            item = {
+                "task": data["task"],
+                "description": data["description"],
+                "quantity": data["quantity"],
+                "unit_price": data["unit_price"],
+                "discount_amount": data["discount_amount"],
+                "tax_amount": data["tax_amount"],
+            }
+            if item_form.instance.pk:
+                item["id"] = item_form.instance.pk
+            items.append(item)
+        try:
+            if revision is None:
+                saved_revision = create_quotation_draft(
+                    organization_context=organization_context,
+                    branch_context=branch_context,
+                    repair_order=order,
+                    items=items,
+                    terms=terms_form.cleaned_data["terms"],
+                )
+            else:
+                saved_revision = update_quotation_draft(
+                    organization_context=organization_context,
+                    branch_context=branch_context,
+                    revision_id=revision.pk,
+                    items=items,
+                    terms=terms_form.cleaned_data["terms"],
+                )
+        except ValidationError as error:
+            messages.error(request, " ".join(error.messages))
+        else:
+            return render(
+                request,
+                "repairs/quotation_saved.html",
+                {
+                    "organization": organization_context.organization,
+                    "branch": branch_context.branch,
+                    "order": order,
+                    "revision": saved_revision,
+                    "items": saved_revision.items.select_related("task").all(),
+                    "return_url": reverse(
+                        "repairs:order_detail",
+                        kwargs={
+                            "organization_id": organization_id,
+                            "branch_id": branch_id,
+                            "public_id": order.public_id,
+                        },
+                    ),
+                },
+            )
+
+    return render(
+        request,
+        "repairs/quotation_form.html",
+        {
+            "organization": organization_context.organization,
+            "branch": branch_context.branch,
+            "order": order,
+            "revision": revision,
+            "formset": formset,
+            "terms_form": terms_form,
+            "editing": revision is not None,
         },
     )
 

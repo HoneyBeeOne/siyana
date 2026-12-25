@@ -1,9 +1,17 @@
 from django import forms
+from django.forms import inlineformset_factory
 
 from apps.customers.models import Customer
 from apps.customers.services.phone_numbers import normalize_phone_number
 from apps.devices.models import Device
-from apps.repairs.models import DiagnosticFinding, DiagnosticTest, InspectionActivity, RepairTask
+from apps.repairs.models import (
+    DiagnosticFinding,
+    DiagnosticTest,
+    InspectionActivity,
+    QuotationItem,
+    QuotationRevision,
+    RepairTask,
+)
 
 
 class RepairOrderIntakeForm(forms.Form):
@@ -188,3 +196,58 @@ class RepairTaskForm(forms.Form):
             lambda finding: f"{finding.get_classification_display()}: {finding.description[:120]}"
         )
         self.fields["originating_activity"].empty_label = "No specific inspection activity"
+
+
+class QuotationItemForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.pk:
+            for field_name in ("quantity", "discount_amount", "tax_amount"):
+                self.initial[field_name] = None
+
+    class Meta:
+        model = QuotationItem
+        fields = (
+            "task",
+            "description",
+            "quantity",
+            "unit_price",
+            "discount_amount",
+            "tax_amount",
+        )
+        widgets = {
+            "description": forms.TextInput(attrs={"maxlength": 240}),
+            "quantity": forms.NumberInput(attrs={"min": "0.01", "step": "0.01"}),
+            "unit_price": forms.NumberInput(attrs={"min": "0", "step": "0.01"}),
+            "discount_amount": forms.NumberInput(attrs={"min": "0", "step": "0.01"}),
+            "tax_amount": forms.NumberInput(attrs={"min": "0", "step": "0.01"}),
+        }
+
+
+QuotationItemFormSet = inlineformset_factory(
+    QuotationRevision,
+    QuotationItem,
+    form=QuotationItemForm,
+    extra=1,
+    can_delete=True,
+    max_num=50,
+    validate_max=True,
+)
+
+QuotationItemEditFormSet = inlineformset_factory(
+    QuotationRevision,
+    QuotationItem,
+    form=QuotationItemForm,
+    extra=0,
+    can_delete=True,
+    max_num=50,
+    validate_max=True,
+)
+
+
+class QuotationTermsForm(forms.Form):
+    terms = forms.CharField(
+        required=False,
+        label="Terms and conditions",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )

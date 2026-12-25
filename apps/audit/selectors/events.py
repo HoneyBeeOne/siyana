@@ -1,7 +1,7 @@
 from django.db.models import Q
 
 from apps.audit.models import AuditEvent
-from apps.repairs.models import InspectionActivity, RepairTask
+from apps.repairs.models import InspectionActivity, Quotation, RepairTask
 
 
 def get_repair_order_audit_events(*, organization, order, accessible_branches):
@@ -31,6 +31,14 @@ def get_repair_order_audit_events(*, organization, order, accessible_branches):
             organization=organization, repair_order=order
         ).values_list("pk", flat=True)
     )
+    quotation_ids = list(
+        Quotation.objects.filter(organization=organization, repair_order=order).values_list(
+            "pk", flat=True
+        )
+    )
+    related_quotation_events = Q(
+        entity_type="quotation", entity_id__in=[str(quotation_id) for quotation_id in quotation_ids]
+    )
     related_task_events = Q(
         entity_type="repair_task",
         entity_id__in=[str(task_id) for task_id in task_ids],
@@ -41,6 +49,7 @@ def get_repair_order_audit_events(*, organization, order, accessible_branches):
             Q(entity_type="repair_order", entity_id=str(order.pk))
             | related_inspection_events
             | related_task_events
+            | related_quotation_events
         )
         .filter(Q(branch__isnull=True) | Q(branch__in=accessible_branches))
         .select_related("actor", "branch")

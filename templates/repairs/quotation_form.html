@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if editing %}Edit draft quotation{% else %}Create quotation{% endif %} · Siyana{% endblock %}
+{% block breadcrumb %}<a href="{% url 'repairs:order_list' organization_id=organization.pk branch_id=branch.pk %}">Repair orders</a><span class="crumb-divider">/</span><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">Order details</a><span class="crumb-divider">/</span>Draft quotation{% endblock %}
+{% block extra_scripts %}<link rel="stylesheet" href="{% static 'css/orders.css' %}"><script src="{% static 'js/quotation-editor.js' %}" defer></script>{% endblock %}
+{% block content %}
+<div class="detail-back"><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">← Back to repair order</a></div>
+<div class="page-heading detail-page-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span>COMMERCIAL PROPOSAL</div><h1>{% if editing %}Edit draft quotation{% else %}Create a quotation{% endif %}</h1><p class="page-description">Prepare proposed prices for specific repair tasks on this order.</p></div></div>
+<section class="detail-card task-form-card">
+    <div class="task-boundary-note"><strong>Draft only · EGP</strong><p>This quotation is an internal draft. Saving it does not present it to the customer, obtain authorization, record payment, or permit repair work to begin. All amounts are in Egyptian pounds (EGP).</p></div>
+    <form method="post" class="inspection-inline-form" data-quotation-editor>{% csrf_token %}
+        {{ formset.management_form }}
+        {% if formset.non_form_errors %}{% for error in formset.non_form_errors %}<span class="field-error">{{ error }}</span>{% endfor %}{% endif %}
+        <h2>Quotation items</h2>
+        <p class="field-help">Each item must belong to one repair task. Amounts use two decimal places. Totals update as you edit the amounts.</p>
+        <div class="quotation-total-summary inspection-record" data-quotation-totals><h3>Live quotation total</h3><dl class="detail-grid"><div><dt>Subtotal</dt><dd>EGP <span data-subtotal>0.00</span></dd></div><div><dt>Discount</dt><dd>EGP <span data-discount>0.00</span></dd></div><div><dt>Tax / charges</dt><dd>EGP <span data-tax>0.00</span></dd></div><div><dt>Grand total</dt><dd><strong>EGP <span data-grand-total>0.00</span></strong></dd></div></dl></div>
+        {% for item_form in formset %}
+        <section class="inspection-record quotation-item-form">
+            <h3>Item {{ forloop.counter }}</h3>
+            {% for hidden in item_form.hidden_fields %}{{ hidden }}{% endfor %}
+            {% for field in item_form.visible_fields %}
+            {% if field.name != "DELETE" %}<div class="form-field task-form-field">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>{% endif %}
+            {% endfor %}
+            {% if item_form.instance.pk %}<div class="quotation-delete-field"><span class="quotation-delete-control">{{ item_form.DELETE }}<button type="button" class="button button-secondary" data-remove-quotation-item>Remove item</button></span></div>{% endif %}
+        </section>
+        {% endfor %}
+        <div class="form-field task-form-field">
+            <label for="{{ terms_form.terms.id_for_label }}">{{ terms_form.terms.label }}</label>
+            {{ terms_form.terms }}
+            {% for error in terms_form.terms.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+        <div class="form-actions"><button class="button button-primary" type="submit">{% if editing %}Save draft changes{% else %}Create draft quotation{% endif %}</button><a class="button button-secondary" href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">Cancel</a></div>
+    </form>
+</section>
+{% endblock %}
