@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ task.title }} · Siyana{% endblock %}
+{% block breadcrumb %}<a href="{% url 'repairs:order_list' organization_id=organization.pk branch_id=branch.pk %}">Repair orders</a><span class="crumb-divider">/</span><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">Order details</a><span class="crumb-divider">/</span>Repair task{% endblock %}
+{% block extra_scripts %}<link rel="stylesheet" href="{% static 'css/orders.css' %}">{% endblock %}
+{% block content %}
+<div class="detail-back"><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">← Back to repair order</a></div>
+<div class="page-heading detail-page-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span>REPAIR TASK</div><h1>{{ task.title }}</h1><p class="page-description">{{ task.get_task_type_display }} · Created {{ task.created_at|date:"d F Y · H:i" }}</p></div><span class="inspection-status status-{{ task.status }}">{{ task.get_status_display }}</span></div>
+<section class="detail-card task-detail-card">
+    <div class="task-boundary-note"><strong>Proposed work only</strong><p>This task has not been quoted or authorized. Its existence does not permit repair work to begin.</p></div>
+    <dl class="detail-grid"><div><dt>Task reference</dt><dd>{{ task.public_id }}</dd></div><div><dt>Created by</dt><dd>{{ task.created_by.get_full_name|default:task.created_by.username }}</dd></div><div><dt>Task category</dt><dd>{{ task.get_task_type_display }}</dd></div><div><dt>Current stage</dt><dd>{{ task.get_status_display }}</dd></div></dl>
+    <div class="inspection-body"><h3>Intended work and scope</h3><p>{{ task.description }}</p></div>
+</section>
+<section class="detail-card">
+    <div class="detail-card-heading"><div><span class="detail-kicker">TECHNICAL TRACEABILITY</span><h2>Related inspection records</h2></div></div>
+    {% if task.originating_activity %}<div class="inspection-record"><strong>Originating activity</strong><p><a href="{% url 'repairs:inspection_activity_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id activity_id=task.originating_activity.pk %}">{{ task.originating_activity.title }}</a></p></div>{% endif %}
+    {% for finding in task.findings.all %}<div class="inspection-record"><span class="finding-classification classification-{{ finding.classification }}">{{ finding.get_classification_display }}</span><p>{{ finding.description }}</p><small>From: {{ finding.activity.title }}</small></div>{% empty %}{% if not task.originating_activity %}<p class="history-empty">No inspection records linked to this task.</p>{% endif %}{% endfor %}
+</section>
+{% if can_manage and task.status == "identified" %}<section class="detail-card activity-close-card"><div><strong>Cancel this proposed task?</strong><p>Cancellation is retained in the task history. It does not delete the task.</p></div><form method="post">{% csrf_token %}<button class="button button-secondary" type="submit">Cancel task</button></form></section>{% endif %}
+{% endblock %}

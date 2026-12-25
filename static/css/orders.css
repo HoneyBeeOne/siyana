@@ -56,3 +56,153 @@
 .detail-future-note p{margin:6px 0 0;color:#82909c;font-size:10px;line-height:1.6}
 @media(max-width:900px){.orders-table{min-width:760px}}
 @media(max-width:760px){.order-page-heading,.detail-page-heading{align-items:stretch}.order-page-heading>.button{width:100%}.order-search{flex-wrap:wrap}.order-search input{flex-basis:calc(100% - 45px)}.order-search .button{flex:1}.detail-reference{max-width:none}.detail-grid{grid-template-columns:1fr;gap:14px;padding:19px}.detail-card-heading{padding:17px 19px}.audit-event-top{flex-direction:column;gap:4px}}
+
+/* Inspection and diagnostics */
+.inspection-actions{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 23px}
+.inspection-actions p{margin:0;color:#7f8d99;font-size:11px;line-height:1.6}
+.inspection-list{border-top:1px solid #edf0f3}
+.inspection-list-item{display:flex;align-items:center;gap:13px;padding:15px 22px;border-bottom:1px solid #f0f2f4;color:inherit;text-decoration:none}
+.inspection-list-item:last-child{border-bottom:0}
+.inspection-list-item:hover{background:#fbfdfd}
+.inspection-list-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:#edf7f5;color:#168b83;font-size:19px}
+.inspection-list-copy{min-width:0;flex:1}
+.inspection-list-copy strong,.inspection-list-copy small{display:block}
+.inspection-list-copy strong{color:#34485b;font-size:11px}
+.inspection-list-copy small{margin-top:4px;color:#929eaa;font-size:9px}
+.inspection-status,.test-outcome,.finding-classification{display:inline-flex;padding:6px 9px;border-radius:20px;background:#f0f3f5;color:#687887;font-size:9px;font-weight:700;white-space:nowrap}
+.status-in_progress{background:#edf5ff;color:#3973a8}.status-completed,.outcome-pass,.classification-confirmed{background:#eaf7f1;color:#24815c}.status-interrupted,.outcome-fail,.classification-ruled_out{background:#fff1ed;color:#b45b47}.status-unable_to_complete,.outcome-inconclusive,.classification-inconclusive,.classification-undetermined{background:#fff7e8;color:#a77a2f}.classification-suspected{background:#f2edff;color:#7254a8}
+.inspection-arrow{color:#9aabb4;font-size:20px}
+.inspection-guide{display:grid;grid-template-columns:34px 1fr 34px 1fr;align-items:center;gap:12px;margin-bottom:17px;padding:17px 20px;border:1px solid #e7ebf0;border-radius:10px;background:#fff}
+.guide-step{width:29px;height:29px;display:grid;place-items:center;border-radius:50%;background:#f0f3f5;color:#84919e;font-size:11px;font-weight:700}
+.guide-step.is-current{background:#e8f5f2;color:#168b83}
+.inspection-guide strong,.inspection-guide small{display:block}.inspection-guide strong{color:#34485b;font-size:10px}.inspection-guide small{margin-top:4px;color:#8996a2;font-size:9px;line-height:1.5}
+.inspection-form-card{padding:23px;border:1px solid #e7ebf0;border-radius:11px;background:#fff;box-shadow:var(--shadow)}
+.form-field{display:flex;flex-direction:column;gap:7px;margin-bottom:17px}
+.form-label-row{display:flex;align-items:center;gap:8px}
+.form-field label,.inspection-inline-form h3{color:#43566a;font-size:10px;font-weight:700}
+.field-tooltip{position:relative;display:inline-grid;width:17px;height:17px;flex:0 0 17px;place-items:center;border:1px solid #a8c9c5;border-radius:50%;color:#168b83;font-size:10px;font-weight:700;cursor:help;outline-offset:3px}
+.field-tooltip::after{position:absolute;z-index:5;bottom:calc(100% + 9px);left:50%;width:min(290px,75vw);padding:11px 13px;border:1px solid #dce9e7;border-radius:8px;background:#263f4b;color:#fff;content:attr(data-tooltip);font-size:11px;font-weight:400;line-height:1.55;white-space:normal;box-shadow:0 5px 18px #1b354022;opacity:0;visibility:hidden;transform:translate(-50%,4px);transition:opacity .15s ease,transform .15s ease,visibility .15s ease;pointer-events:none}
+.field-tooltip:hover::after,.field-tooltip:focus::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.form-field input,.form-field select,.form-field textarea,.inspection-inline-form textarea{width:100%;min-height:42px;padding:11px 12px;border:1px solid #dfe6ea;border-radius:8px;background:#fff;color:#34485b;font:inherit;font-size:12px}
+.form-field textarea,.inspection-inline-form textarea{min-height:75px;resize:vertical}
+.form-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:8px}
+.button-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:39px;padding:0 15px;border:1px solid #dfe6ea;border-radius:8px;background:#fff;color:#617282;font-size:10px;font-weight:700;text-decoration:none}
+.field-error,.form-errors{color:#b34d45;font-size:10px}
+.form-errors{margin-bottom:14px}
+.inspection-body{padding:20px 23px}.inspection-body p,.inspection-record p{margin:0 0 10px;color:#526477;font-size:11px;line-height:1.7;white-space:pre-wrap}.inspection-body h3{margin:18px 0 7px;color:#43566a;font-size:10px}.inspection-body small,.inspection-record small{color:#929eaa;font-size:9px}
+.inspection-record{padding:17px 22px;border-bottom:1px solid #f0f2f4}.inspection-record:last-of-type{border-bottom:0}.inspection-record-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}.inspection-record-heading strong{color:#34485b;font-size:11px}
+.inspection-inline-form{margin:8px 18px 19px;padding:18px;border:1px solid #e8eeef;border-radius:9px;background:#f9fbfb}.inspection-inline-form h3{margin:0 0 14px}.inspection-inline-form .button{margin-top:3px}
+.activity-close-card{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:19px 22px}.activity-close-card strong{color:#34485b;font-size:11px}.activity-close-card p{margin:5px 0 0;color:#8996a2;font-size:10px;line-height:1.5}.activity-close-card form{display:flex;flex-wrap:wrap;gap:7px}
+@media(max-width:760px){.inspection-actions,.activity-close-card{align-items:stretch;flex-direction:column}.inspection-guide{grid-template-columns:29px 1fr;gap:10px}.inspection-list-item{flex-wrap:wrap;padding:14px}.inspection-status{margin-left:47px}.activity-close-card form{flex-direction:column}.inspection-inline-form{margin:8px 12px 15px;padding:14px}}
+
+/* Inspection activity is the parent record; its contents are nested sections. */
+.inspection-parent-card{overflow:hidden;margin:0 0 18px;border:1px solid #dfe6ec;border-radius:13px;background:#fff;box-shadow:var(--shadow)}
+.inspection-parent-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:21px 24px;background:#f7f9fb;border-bottom:1px solid #e7edf2}
+.inspection-parent-heading h2{margin:5px 0 4px;color:#26394c;font:700 16px "Manrope",sans-serif}
+.inspection-parent-heading p{margin:0;color:#788897;font-size:10px;line-height:1.6}
+.inspection-child-card{margin:0 16px;border:0;border-bottom:1px solid #e9eef2;border-radius:0;background:transparent;box-shadow:none}
+.inspection-child-card:last-of-type{border-bottom:0}
+.inspection-child-card .detail-card-heading{padding:18px 8px 14px;border-bottom:1px solid #edf0f3}
+.inspection-child-card .inspection-body{padding:18px 8px}
+.inspection-child-card .inspection-record{padding-right:8px;padding-left:8px}
+.inspection-child-card .inspection-inline-form{margin-right:8px;margin-left:8px}
+.inspection-parent-card .activity-close-card{margin:8px 16px 16px;border:1px solid #e8edf1;border-radius:9px;background:#fbfcfd}
+.inspection-permission-note{margin:0 0 18px}
+@media(max-width:760px){.inspection-parent-heading{align-items:flex-start;flex-direction:column;padding:18px}.inspection-child-card{margin:0 10px}.inspection-parent-card .activity-close-card{margin:8px 10px 12px}}
+
+/* Improve readability throughout the inspection activity detail. */
+.inspection-parent-heading h2{font-size:18px}
+.inspection-parent-heading p{font-size:12px}
+.inspection-parent-heading .detail-kicker{font-size:10px}
+.inspection-child-card .detail-card-heading h2{font-size:18px}
+.inspection-child-card .detail-kicker{font-size:10px}
+.inspection-body p,.inspection-record p{font-size:13px;line-height:1.75}
+.inspection-body h3,.inspection-inline-form h3{font-size:13px}
+.inspection-body small,.inspection-record small{font-size:11px;line-height:1.5}
+.inspection-record-heading strong{font-size:13px}
+.inspection-status,.test-outcome,.finding-classification{font-size:10px}
+.inspection-inline-form .form-field label{font-size:12px}
+.inspection-inline-form input,.inspection-inline-form select,.inspection-inline-form textarea{font-size:13px}
+.inspection-inline-form .button,.activity-close-card .button{font-size:12px}
+
+
+/* Small second readability increase for the inspection activity detail. */
+.inspection-parent-heading h2{font-size:19px}
+.inspection-parent-heading p{font-size:13px}
+.inspection-child-card .detail-card-heading h2{font-size:19px}
+.inspection-body p,.inspection-record p{font-size:14px;line-height:1.75}
+.inspection-body h3,.inspection-inline-form h3{font-size:14px}
+.inspection-body small,.inspection-record small{font-size:12px;line-height:1.55}
+.inspection-record-heading strong{font-size:14px}
+.inspection-status,.test-outcome,.finding-classification{font-size:11px}
+.inspection-inline-form .form-field label{font-size:13px}
+.inspection-inline-form input,.inspection-inline-form select,.inspection-inline-form textarea{font-size:14px}
+.inspection-inline-form .button,.activity-close-card .button{font-size:13px}
+
+
+/* Match repair-order list and detail typography to the larger inspection UI. */
+.orders-card-header h2,.detail-card-heading h2{font-size:19px}
+.orders-card-header p{font-size:13px}
+.orders-count{font-size:13px}
+.orders-table th{font-size:10px}
+.orders-table td{font-size:14px}
+.orders-table td strong{font-size:14px}
+.order-reference{font-size:14px}
+.order-subtext{font-size:11px}
+.issue-preview{font-size:13px;line-height:1.65}
+.order-search input{font-size:14px}
+.order-search .button,.clear-search,.pagination a{font-size:13px}
+.pagination{font-size:12px}
+.detail-back{font-size:13px}
+.detail-reference span,.detail-kicker{font-size:10px}
+.detail-reference strong{font-size:13px}
+.detail-grid dt{font-size:11px}
+.detail-grid dd,.detail-issue{font-size:14px;line-height:1.75}
+.audit-event-top strong{font-size:14px}
+.audit-event-top time{font-size:11px}
+.audit-event-content p,.history-empty{font-size:12px;line-height:1.6}
+.detail-future-note span{font-size:11px}
+.detail-future-note p{font-size:12px;line-height:1.7}
+.inspection-actions p{font-size:13px}
+.inspection-list-copy strong{font-size:14px}
+.inspection-list-copy small{font-size:11px}
+.inspection-status{font-size:11px}
+.orders-empty h3{font-size:19px}
+.orders-empty p{font-size:13px}
+
+/* Repair task workflow */
+.task-boundary-note {
+    margin: 0 0 24px;
+    padding: 18px 20px;
+    border: 1px solid #d9e8df;
+    border-left: 4px solid #438a61;
+    border-radius: 10px;
+    background: #f4faf6;
+}
+.task-boundary-note strong { display: block; margin-bottom: 6px; font-size: 15px; }
+.task-boundary-note p, .field-help { margin: 0; color: #53645a; font-size: 14px; line-height: 1.6; }
+.task-form-card .inspection-inline-form { border: 0; padding: 0; margin: 0; }
+.task-form-field { margin-bottom: 22px; }
+.task-form-field > label { display: block; margin-bottom: 9px; font-size: 15px; font-weight: 650; }
+.task-form-field input, .task-form-field select, .task-form-field textarea {
+    width: 100%; min-height: 48px; padding: 12px 14px; border: 1px solid #d6ded9;
+    border-radius: 9px; font: inherit; font-size: 15px; background: #fff;
+}
+.task-form-field textarea { min-height: 110px; }
+.task-form-field ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+.task-form-field li { padding: 12px 14px; border: 1px solid #e1e8e3; border-radius: 8px; }
+.task-form-field li label { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.5; }
+.task-form-field li input { width: 18px; min-height: 18px; margin-top: 2px; }
+.task-form-field .field-help { margin: 0 0 8px; }
+.task-detail-card .inspection-body { margin-top: 24px; }
+.task-detail-card .inspection-body h3 { font-size: 16px; margin-bottom: 8px; }
+.task-detail-card .inspection-body p { font-size: 15px; line-height: 1.7; }
+.form-actions { display: flex; gap: 12px; margin-top: 24px; }
+
+/* Supporting findings: keep each checkbox and its description together. */
+.finding-choice-list{display:grid;gap:10px;margin-top:10px}
+.finding-choice-card{display:flex;align-items:flex-start;gap:13px;padding:15px 16px;border:1px solid #dfe7e4;border-radius:10px;background:#fff;cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.finding-choice-card:hover{border-color:#9fcac1;background:#f8fcfb}
+.finding-choice-card:has(input:checked){border-color:#168b83;background:#f0f8f6}
+.finding-choice-card input[type="checkbox"]{width:19px;min-width:19px;height:19px;min-height:19px;margin:1px 0 0;accent-color:#168b83;flex:0 0 19px}
+.finding-choice-text{display:block;color:#405466;font-size:14px;font-weight:500;line-height:1.6}

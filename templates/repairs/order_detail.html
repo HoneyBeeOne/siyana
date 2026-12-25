@@ -19,6 +19,16 @@
     <p class="detail-issue">{{ order.customer_reported_issue }}</p>
     <dl class="detail-grid detail-branch-grid"><div><dt>Registration branch</dt><dd>{{ order.registration_branch.name }}</dd></div><div><dt>Current operational branch</dt><dd>{{ order.operational_branch.name }}</dd></div></dl>
 </section>
+<section class="detail-card inspection-section">
+    <div class="detail-card-heading"><div><span class="detail-kicker">TECHNICAL EXAMINATION</span><h2>Inspection &amp; diagnostics</h2></div><span class="detail-icon">⌕</span></div>
+    {% if diagnostics_manage %}<div class="inspection-actions"><p>Record what was examined, what you observed, and any diagnostic results or findings.</p><a class="button button-primary" href="{% url 'repairs:inspection_activity_create' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">Start an inspection</a></div>{% endif %}
+    {% if inspection_activities %}<div class="inspection-list">{% for activity in inspection_activities %}<a class="inspection-list-item" href="{% url 'repairs:inspection_activity_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id activity_id=activity.pk %}"><span class="inspection-list-icon">⌕</span><span class="inspection-list-copy"><strong>{{ activity.title }}</strong><small>{{ activity.get_activity_type_display }} · {{ activity.performed_by.get_full_name|default:activity.performed_by.username }} · {{ activity.started_at|date:"d M Y · H:i" }}</small></span><span class="inspection-status status-{{ activity.status }}">{{ activity.get_status_display }}</span><span class="inspection-arrow">›</span></a>{% endfor %}</div>{% elif not diagnostics_manage %}<p class="history-empty">No inspection or diagnostic activities have been recorded.</p>{% else %}<p class="history-empty">No inspection or diagnostic activities yet. Start an activity to record technical observations and findings.</p>{% endif %}
+</section>
+<section class="detail-card task-section">
+    <div class="detail-card-heading"><div><span class="detail-kicker">PROPOSED WORK</span><h2>Repair tasks</h2></div><span class="detail-icon">⚒</span></div>
+    {% if tasks_manage %}<div class="inspection-actions"><p>Break the work into separate tasks. Creating a task does not quote, authorize, or start the work.</p><a class="button button-primary" href="{% url 'repairs:task_create' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">Create a repair task</a></div>{% endif %}
+    {% if repair_tasks %}<div class="inspection-list">{% for task in repair_tasks %}<a class="inspection-list-item" href="{% url 'repairs:task_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id task_public_id=task.public_id %}"><span class="inspection-list-icon">⚒</span><span class="inspection-list-copy"><strong>{{ task.title }}</strong><small>{{ task.get_task_type_display }} · Created by {{ task.created_by.get_full_name|default:task.created_by.username }} · {{ task.created_at|date:"d M Y · H:i" }}</small></span><span class="inspection-status status-{{ task.status }}">{{ task.get_status_display }}</span><span class="inspection-arrow">›</span></a>{% endfor %}</div>{% elif not tasks_manage %}<p class="history-empty">No repair tasks have been recorded.</p>{% else %}<p class="history-empty">No proposed repair tasks yet.</p>{% endif %}
+</section>
 <section class="detail-card history-card">
     <div class="detail-card-heading"><div><span class="detail-kicker">TRACEABILITY</span><h2>Order history</h2></div><span class="detail-icon">◷</span></div>
     {% if audit_visible %}{% if audit_events %}
@@ -26,5 +36,5 @@
     {% else %}<p class="history-empty">No history events are visible in your current branch access scope.</p>{% endif %}
     {% else %}<p class="history-empty">You can view the order, but your role does not include audit-history access.</p>{% endif %}
 </section>
-<div class="detail-future-note"><span>Next steps</span><p>Inspection, diagnostics, quotations, repair tasks, quality control, and handover will appear here as those workflows are introduced.</p></div>
+<div class="detail-future-note"><span>Next steps</span><p>Quotations, customer authorization, repair execution, quality control, and handover will be introduced as separate workflows.</p></div>
 {% endblock %}

@@ -3,6 +3,7 @@ from uuid import UUID
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
@@ -19,13 +20,31 @@ from apps.organizations.services.authorization import (
     require_organization_permission,
 )
 from apps.organizations.services.context import resolve_organization_context
-from apps.repairs.forms import RepairOrderIntakeForm
-from apps.repairs.models import RepairOrder
+from apps.repairs.forms import (
+    DiagnosticFindingForm,
+    DiagnosticTestForm,
+    InspectionActivityForm,
+    ObservationForm,
+    RepairOrderIntakeForm,
+    RepairTaskForm,
+)
+from apps.repairs.models import InspectionActivity, RepairOrder, RepairTask
 from apps.repairs.selectors.orders import get_repair_order, get_repair_orders
-from apps.repairs.services import create_repair_order_intake
+from apps.repairs.services import (
+    TASKS_MANAGE_PERMISSION,
+    add_diagnostic_finding,
+    add_diagnostic_test,
+    add_observation,
+    cancel_repair_task,
+    create_inspection_activity,
+    create_repair_order_intake,
+    create_repair_task,
+    transition_inspection_activity,
+)
 
 REPAIR_INSPECT_PERMISSION = "repairs.inspect"
 AUDIT_VIEW_PERMISSION = "audit.view"
+DIAGNOSTICS_MANAGE_PERMISSION = "repairs.diagnostics.manage"
 
 
 @login_required
@@ -100,6 +119,149 @@ def repair_order_detail(request, organization_id, branch_id, public_id):
             "order": order,
             "audit_visible": audit_visible,
             "audit_events": audit_events,
+            "diagnostics_manage": has_organization_permission(
+                context=organization_context, permission_code=DIAGNOSTICS_MANAGE_PERMISSION
+            ),
+            "tasks_manage": has_organization_permission(
+                context=organization_context, permission_code=TASKS_MANAGE_PERMISSION
+            ),
+            "repair_tasks": order.tasks.filter(
+                organization=organization_context.organization, branch=branch_context.branch
+            ).select_related("created_by").prefetch_related("findings"),
+            "inspection_activities": order.inspection_activities.filter(
+                organization=organization_context.organization, branch=branch_context.branch
+            )
+            .select_related("performed_by")
+            .prefetch_related("observations", "tests", "findings"),
+        },
+    )
+
+
+@login_required
+def repair_task_create(request, organization_id, branch_id, public_id):
+    organization_context = resolve_organization_context(
+        user=request.user, organization_id=organization_id
+    )
+    branch_context = resolve_branch_context(
+        organization_context=organization_context, branch_id=branch_id
+    )
+    require_organization_permission(
+        context=organization_context, permission_code=REPAIR_INSPECT_PERMISSION
+    )
+    order = get_repair_order(
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+        public_id=public_id,
+    )
+    if order is None:
+        raise Http404
+    require_organization_permission(
+        context=organization_context, permission_code=TASKS_MANAGE_PERMISSION
+    )
+    form = RepairTaskForm(
+        request.POST or None,
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+        repair_order=order,
+    )
+    if request.method == "POST" and form.is_valid():
+        cleaned = dict(form.cleaned_data)
+        findings = cleaned.pop("findings")
+        task = create_repair_task(
+            organization_context=organization_context,
+            branch_context=branch_context,
+            repair_order=order,
+            data=cleaned,
+            findings=findings,
+        )
+        messages.success(request, "Repair task created. It has not been authorized or started.")
+        return redirect(
+            reverse(
+                "repairs:task_detail",
+                kwargs={
+                    "organization_id": organization_id,
+                    "branch_id": branch_id,
+                    "public_id": order.public_id,
+                    "task_public_id": task.public_id,
+                },
+            )
+        )
+    return render(
+        request,
+        "repairs/task_form.html",
+        {
+            "organization": organization_context.organization,
+            "branch": branch_context.branch,
+            "order": order,
+            "form": form,
+        },
+    )
+
+
+@login_required
+def repair_task_detail(request, organization_id, branch_id, public_id, task_public_id):
+    organization_context = resolve_organization_context(
+        user=request.user, organization_id=organization_id
+    )
+    branch_context = resolve_branch_context(
+        organization_context=organization_context, branch_id=branch_id
+    )
+    require_organization_permission(
+        context=organization_context, permission_code=REPAIR_INSPECT_PERMISSION
+    )
+    order = get_repair_order(
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+        public_id=public_id,
+    )
+    if order is None:
+        raise Http404
+    task = RepairTask.objects.filter(
+        public_id=task_public_id,
+        repair_order=order,
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+    ).select_related("created_by", "originating_activity").prefetch_related(
+        "findings__activity"
+    ).first()
+    if task is None:
+        raise Http404
+    can_manage = has_organization_permission(
+        context=organization_context, permission_code=TASKS_MANAGE_PERMISSION
+    )
+    if request.method == "POST":
+        if not can_manage:
+            raise PermissionDenied
+        try:
+            cancel_repair_task(
+                organization_context=organization_context,
+                branch_context=branch_context,
+                task_id=task.pk,
+            )
+        except ValidationError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, "Repair task cancelled and recorded in history.")
+        return redirect(
+            reverse(
+                "repairs:task_detail",
+                kwargs={
+                    "organization_id": organization_id,
+                    "branch_id": branch_id,
+                    "public_id": order.public_id,
+                    "task_public_id": task.public_id,
+                },
+            )
+        )
+    return render(
+        request,
+        "repairs/task_detail.html",
+        {
+            "organization": organization_context.organization,
+            "branch": branch_context.branch,
+            "order": order,
+            "task": task,
+            "can_manage": can_manage,
         },
     )
 
@@ -240,3 +402,166 @@ def customer_lookup(request, organization_id, branch_id):
                 }
             )
     return JsonResponse({"matches": matches})
+
+
+@login_required
+def inspection_activity_create(request, organization_id, branch_id, public_id):
+    organization_context = resolve_organization_context(
+        user=request.user, organization_id=organization_id
+    )
+    branch_context = resolve_branch_context(
+        organization_context=organization_context, branch_id=branch_id
+    )
+    require_organization_permission(
+        context=organization_context, permission_code=REPAIR_INSPECT_PERMISSION
+    )
+    order = get_repair_order(
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+        public_id=public_id,
+    )
+    if order is None:
+        raise Http404
+    require_organization_permission(
+        context=organization_context, permission_code=DIAGNOSTICS_MANAGE_PERMISSION
+    )
+    form = InspectionActivityForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        activity = create_inspection_activity(
+            organization_context=organization_context,
+            branch_context=branch_context,
+            repair_order=order,
+            data=form.cleaned_data,
+        )
+        messages.success(request, "Inspection activity started.")
+        return redirect(
+            reverse(
+                "repairs:inspection_activity_detail",
+                kwargs={
+                    "organization_id": organization_id,
+                    "branch_id": branch_id,
+                    "public_id": public_id,
+                    "activity_id": activity.pk,
+                },
+            )
+        )
+    return render(
+        request,
+        "repairs/inspection_activity_form.html",
+        {
+            "organization": organization_context.organization,
+            "branch": branch_context.branch,
+            "order": order,
+            "form": form,
+        },
+    )
+
+
+@login_required
+def inspection_activity_detail(request, organization_id, branch_id, public_id, activity_id):
+    organization_context = resolve_organization_context(
+        user=request.user, organization_id=organization_id
+    )
+    branch_context = resolve_branch_context(
+        organization_context=organization_context, branch_id=branch_id
+    )
+    require_organization_permission(
+        context=organization_context, permission_code=REPAIR_INSPECT_PERMISSION
+    )
+    order = get_repair_order(
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+        public_id=public_id,
+    )
+    if order is None:
+        raise Http404
+    activity = (
+        InspectionActivity.objects.filter(
+            pk=activity_id,
+            repair_order=order,
+            organization=organization_context.organization,
+            branch=branch_context.branch,
+        )
+        .select_related("performed_by")
+        .prefetch_related("observations", "tests", "findings")
+        .first()
+    )
+    if activity is None:
+        raise Http404
+    can_manage = has_organization_permission(
+        context=organization_context, permission_code=DIAGNOSTICS_MANAGE_PERMISSION
+    )
+    observation_form = ObservationForm()
+    test_form = DiagnosticTestForm()
+    finding_form = DiagnosticFindingForm()
+    if request.method == "POST":
+        if not can_manage:
+            raise PermissionDenied
+        record_type = request.POST.get("record_type")
+        should_redirect = False
+        try:
+            if record_type == "observation":
+                form = ObservationForm(request.POST)
+                if form.is_valid():
+                    add_observation(
+                        organization_context=organization_context,
+                        branch_context=branch_context,
+                        activity_id=activity.pk,
+                        **form.cleaned_data,
+                    )
+                    should_redirect = True
+                else:
+                    observation_form = form
+            elif record_type == "test":
+                form = DiagnosticTestForm(request.POST)
+                if form.is_valid():
+                    add_diagnostic_test(
+                        organization_context=organization_context,
+                        branch_context=branch_context,
+                        activity_id=activity.pk,
+                        data=form.cleaned_data,
+                    )
+                    should_redirect = True
+                else:
+                    test_form = form
+            elif record_type == "finding":
+                form = DiagnosticFindingForm(request.POST)
+                if form.is_valid():
+                    add_diagnostic_finding(
+                        organization_context=organization_context,
+                        branch_context=branch_context,
+                        activity_id=activity.pk,
+                        data=form.cleaned_data,
+                    )
+                    should_redirect = True
+                else:
+                    finding_form = form
+            elif record_type == "transition":
+                transition_inspection_activity(
+                    organization_context=organization_context,
+                    branch_context=branch_context,
+                    activity_id=activity.pk,
+                    status=request.POST.get("status"),
+                )
+                should_redirect = True
+            else:
+                raise ValidationError("Unknown inspection action.")
+        except ValidationError as error:
+            messages.error(request, " ".join(error.messages))
+        if should_redirect:
+            messages.success(request, "Inspection record saved.")
+            return redirect(request.path)
+    return render(
+        request,
+        "repairs/inspection_activity_detail.html",
+        {
+            "organization": organization_context.organization,
+            "branch": branch_context.branch,
+            "order": order,
+            "activity": activity,
+            "can_manage": can_manage,
+            "observation_form": observation_form,
+            "test_form": test_form,
+            "finding_form": finding_form,
+        },
+    )

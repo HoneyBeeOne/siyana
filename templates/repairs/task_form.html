@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Create repair task · Siyana{% endblock %}
+{% block breadcrumb %}<a href="{% url 'repairs:order_list' organization_id=organization.pk branch_id=branch.pk %}">Repair orders</a><span class="crumb-divider">/</span><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">Order details</a><span class="crumb-divider">/</span>New repair task{% endblock %}
+{% block extra_scripts %}<link rel="stylesheet" href="{% static 'css/orders.css' %}">{% endblock %}
+{% block content %}
+<div class="detail-back"><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">← Back to repair order</a></div>
+<div class="page-heading detail-page-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span>PROPOSED WORK</div><h1>Create a repair task</h1><p class="page-description">Describe one discrete piece of work for this device.</p></div></div>
+<section class="detail-card task-form-card">
+    <div class="task-boundary-note"><strong>Important distinction</strong><p>This records proposed work only. It does not create a quotation, obtain customer approval, or authorize anyone to begin the repair.</p></div>
+    <form method="post" class="inspection-inline-form">{% csrf_token %}
+        {% for field in form %}
+        <div class="form-field task-form-field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {% if field.name == "findings" %}<p class="field-help">Select any technical findings that support this task. You can leave this blank if the work comes from another source.</p>{% endif %}
+            {% if field.name == "findings" %}
+                <div class="finding-choice-list">
+                    {% for checkbox in field %}
+                    <label class="finding-choice-card">
+                        {{ checkbox.tag }}
+                        <span class="finding-choice-text">{{ checkbox.choice_label }}</span>
+                    </label>
+                    {% empty %}
+                    <p class="field-help">No technical findings have been recorded for this repair order yet.</p>
+                    {% endfor %}
+                </div>
+            {% else %}
+                {{ field }}
+            {% endif %}
+            {% if field.name == "originating_activity" %}<p class="field-help">Optional. Link the inspection activity that led to this proposed work.</p>{% endif %}
+            {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+        {% endfor %}
+        {% if form.non_field_errors %}{% for error in form.non_field_errors %}<span class="field-error">{{ error }}</span>{% endfor %}{% endif %}
+        <div class="form-actions"><button class="button button-primary" type="submit">Create task</button><a class="button button-secondary" href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">Cancel</a></div>
+    </form>
+</section>
+{% endblock %}

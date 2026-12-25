@@ -15,7 +15,7 @@ from apps.organizations.models import (
     OrganizationRole,
     OrganizationRolePermission,
 )
-from apps.repairs.models import RepairOrder
+from apps.repairs.models import InspectionActivity, RepairOrder
 
 User = get_user_model()
 
@@ -151,6 +151,77 @@ class RepairOrderPageTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.detail_url)
         self.assertContains(response, "Repair Order Intake Created")
+
+    def test_audit_history_includes_related_inspection_events(self):
+        self.grant("audit.view")
+        activity = InspectionActivity.objects.create(
+            repair_order=self.order,
+            organization=self.organization,
+            branch=self.branch,
+            performed_by=self.user,
+            activity_type=InspectionActivity.ActivityType.INITIAL_INSPECTION,
+            title="Charging investigation",
+            scope="Inspect charging port.",
+            method="Known-good charger test.",
+            status=InspectionActivity.Status.COMPLETED,
+            completed_at=timezone.now(),
+        )
+        events = [
+            ("inspection.activity_created", "inspection_activity", activity.pk, {"repair_order_id": self.order.pk}),
+            ("inspection.observation_recorded", "inspection_observation", 101, {"activity_id": activity.pk}),
+            ("inspection.test_recorded", "diagnostic_test", 102, {"activity_id": activity.pk}),
+            ("inspection.finding_recorded", "diagnostic_finding", 103, {"activity_id": activity.pk}),
+            ("inspection.activity_status_changed", "inspection_activity", activity.pk, {"repair_order_id": self.order.pk}),
+        ]
+        for action, entity_type, entity_id, details in events:
+            record_audit_event(
+                organization=self.organization,
+                branch=self.branch,
+                actor=self.user,
+                action=action,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                details=details,
+            )
+
+        self.client.force_login(self.user)
+        response = self.client.get(self.detail_url)
+
+        self.assertEqual(response.status_code, 200)
+        for expected in (
+            "Inspection Activity Created",
+            "Inspection Observation Recorded",
+            "Inspection Test Recorded",
+            "Inspection Finding Recorded",
+            "Inspection Activity Status Changed",
+        ):
+            self.assertContains(response, expected)
+
+    def test_audit_history_does_not_include_inspection_events_from_another_order(self):
+        self.grant("audit.view")
+        other_order = self.make_order()
+        activity = InspectionActivity.objects.create(
+            repair_order=other_order,
+            organization=self.organization,
+            branch=self.branch,
+            performed_by=self.user,
+            activity_type=InspectionActivity.ActivityType.INITIAL_INSPECTION,
+            title="Other order inspection",
+            scope="Inspect device.",
+            method="Visual inspection.",
+        )
+        record_audit_event(
+            organization=self.organization,
+            branch=self.branch,
+            actor=self.user,
+            action="inspection.activity_created",
+            entity_type="inspection_activity",
+            entity_id=activity.pk,
+            details={"repair_order_id": other_order.pk},
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(self.detail_url)
+        self.assertNotContains(response, "Inspection Activity Created")
 
     def test_audit_history_hides_events_from_inaccessible_branches(self):
         self.grant("audit.view")

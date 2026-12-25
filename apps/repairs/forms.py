@@ -3,6 +3,7 @@ from django import forms
 from apps.customers.models import Customer
 from apps.customers.services.phone_numbers import normalize_phone_number
 from apps.devices.models import Device
+from apps.repairs.models import DiagnosticFinding, DiagnosticTest, InspectionActivity, RepairTask
 
 
 class RepairOrderIntakeForm(forms.Form):
@@ -105,3 +106,85 @@ class RepairOrderIntakeForm(forms.Form):
             )
 
         return cleaned_data
+
+
+class InspectionActivityForm(forms.Form):
+    activity_type = forms.ChoiceField(
+        choices=InspectionActivity.ActivityType.choices, label="Activity type"
+    )
+    title = forms.CharField(max_length=160, label="What are you examining?")
+    scope = forms.CharField(label="Scope", widget=forms.Textarea(attrs={"rows": 3}))
+    method = forms.CharField(
+        required=False, label="Method or procedure", widget=forms.Textarea(attrs={"rows": 2})
+    )
+    notes = forms.CharField(
+        required=False, label="Additional notes", widget=forms.Textarea(attrs={"rows": 2})
+    )
+
+
+class ObservationForm(forms.Form):
+    description = forms.CharField(label="Observation", widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class DiagnosticTestForm(forms.Form):
+    name = forms.CharField(max_length=160, label="Test name")
+    method = forms.CharField(label="Method", widget=forms.Textarea(attrs={"rows": 2}))
+    expected_result = forms.CharField(
+        required=False, label="Expected result", widget=forms.Textarea(attrs={"rows": 2})
+    )
+    actual_result = forms.CharField(label="Actual result", widget=forms.Textarea(attrs={"rows": 2}))
+    outcome = forms.ChoiceField(choices=DiagnosticTest.Outcome.choices)
+    measured_value = forms.CharField(required=False, max_length=80, label="Measured value")
+    unit = forms.CharField(required=False, max_length=40, label="Unit")
+
+    def clean(self):
+        cleaned = super().clean()
+        if bool(cleaned.get("measured_value")) != bool(cleaned.get("unit")):
+            self.add_error("unit", "Enter both a measured value and its unit, or leave both blank.")
+        return cleaned
+
+
+class DiagnosticFindingForm(forms.Form):
+    description = forms.CharField(
+        label="Technical finding", widget=forms.Textarea(attrs={"rows": 3})
+    )
+    classification = forms.ChoiceField(choices=DiagnosticFinding.Classification.choices)
+    basis = forms.CharField(
+        required=False, label="Supporting basis", widget=forms.Textarea(attrs={"rows": 2})
+    )
+
+
+class RepairTaskForm(forms.Form):
+    task_type = forms.ChoiceField(choices=RepairTask.TaskType.choices, label="Task category")
+    title = forms.CharField(max_length=180, label="Proposed work")
+    description = forms.CharField(
+        label="Description and intended scope",
+        widget=forms.Textarea(attrs={"rows": 4}),
+    )
+    originating_activity = forms.ModelChoiceField(
+        queryset=InspectionActivity.objects.none(),
+        required=False,
+        label="Related inspection activity",
+    )
+    findings = forms.ModelMultipleChoiceField(
+        queryset=DiagnosticFinding.objects.none(),
+        required=False,
+        label="Supporting technical findings",
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, organization, branch, repair_order, **kwargs):
+        super().__init__(*args, **kwargs)
+        activities = InspectionActivity.objects.filter(
+            organization=organization, branch=branch, repair_order=repair_order
+        ).order_by("-started_at")
+        self.fields["originating_activity"].queryset = activities
+        self.fields["findings"].queryset = DiagnosticFinding.objects.filter(
+            activity__organization=organization,
+            activity__branch=branch,
+            activity__repair_order=repair_order,
+        ).select_related("activity").order_by("-recorded_at")
+        self.fields["findings"].label_from_instance = (
+            lambda finding: f"{finding.get_classification_display()}: {finding.description[:120]}"
+        )
+        self.fields["originating_activity"].empty_label = "No specific inspection activity"

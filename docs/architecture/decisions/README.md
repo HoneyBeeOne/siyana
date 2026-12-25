@@ -42,3 +42,5 @@ Decisions should be documented and reviewed rather than silently changed.
 | [ADR-025](ADR-025-audit-event-persistence-and-append-only-service.md) | Audit Event Persistence and Append-Only Service | Accepted |
 | [ADR-026](ADR-026-atomic-repair-order-intake-application-service.md) | Atomic Repair Order Intake Application Service | Accepted |
 | [ADR-027](ADR-027-repair-order-read-views-and-audit-access.md) | Repair Order Read Views and Audit Access | Accepted |
+- [ADR-028: Inspection and Diagnostics Records](ADR-028-inspection-and-diagnostics-records.md) — Accepted
+- [ADR-029: Repair Task Model and Lifecycle](ADR-029-repair-task-model-and-lifecycle.md) — Accepted
