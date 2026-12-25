@@ -296,15 +296,20 @@ class RepairOrderIntakeViewTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.customer_devices_url(), {"customer_id": customer.pk})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["devices"], [{
-            "id": device.pk,
-            "manufacturer": "Samsung",
-            "model_name": "Galaxy S24",
-            "label": "Samsung Galaxy S24",
-            "color": "Black",
-            "storage_capacity": "256 GB",
-            "imei_suffix": "2345",
-        }])
+        self.assertEqual(
+            response.json()["devices"],
+            [
+                {
+                    "id": device.pk,
+                    "manufacturer": "Samsung",
+                    "model_name": "Galaxy S24",
+                    "label": "Samsung Galaxy S24",
+                    "color": "Black",
+                    "storage_capacity": "256 GB",
+                    "imei_suffix": "2345",
+                }
+            ],
+        )
         self.assertNotIn("123456789012345", response.content.decode())
 
     def test_customer_devices_does_not_disclose_foreign_organization(self):

@@ -41,3 +41,4 @@ Decisions should be documented and reviewed rather than silently changed.
 | [ADR-024](ADR-024-customer-device-and-repair-order-intake-model.md) | Customer, Device, and Repair Order Intake Model | Accepted |
 | [ADR-025](ADR-025-audit-event-persistence-and-append-only-service.md) | Audit Event Persistence and Append-Only Service | Accepted |
 | [ADR-026](ADR-026-atomic-repair-order-intake-application-service.md) | Atomic Repair Order Intake Application Service | Accepted |
+| [ADR-027](ADR-027-repair-order-read-views-and-audit-access.md) | Repair Order Read Views and Audit Access | Accepted |

@@ -159,9 +159,9 @@ class OrganizationAuthorizationModelTests(TestCase):
             assignment.full_clean()
 
     def test_role_can_receive_platform_permissions(self):
-        permission = OrganizationPermission.objects.create(
+        permission, _ = OrganizationPermission.objects.get_or_create(
             code="repairs.inspect",
-            name="Inspect repairs",
+            defaults={"name": "Inspect repairs"},
         )
 
         assignment = OrganizationRolePermission.objects.create(
@@ -174,9 +174,9 @@ class OrganizationAuthorizationModelTests(TestCase):
         self.assertTrue(self.role.permissions.filter(pk=permission.pk).exists())
 
     def test_duplicate_role_permission_is_rejected(self):
-        permission = OrganizationPermission.objects.create(
+        permission, _ = OrganizationPermission.objects.get_or_create(
             code="repairs.inspect",
-            name="Inspect repairs",
+            defaults={"name": "Inspect repairs"},
         )
         OrganizationRolePermission.objects.create(
             role=self.role,

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Repair order · Siyana{% endblock %}
+{% block breadcrumb %}<a href="{% url 'repairs:order_list' organization_id=organization.pk branch_id=branch.pk %}">Repair orders</a><span class="crumb-divider">/</span>Order details{% endblock %}
+{% block extra_scripts %}<link rel="stylesheet" href="{% static 'css/orders.css' %}">{% endblock %}
+{% block content %}
+<div class="detail-back"><a href="{% url 'repairs:order_list' organization_id=organization.pk branch_id=branch.pk %}">← Back to repair orders</a></div>
+<div class="page-heading detail-page-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span>REPAIR ORDER</div><h1>Order details</h1><p class="page-description">Received {{ order.received_at|date:"d F Y · H:i" }} at {{ order.registration_branch.name }}.</p></div><div class="detail-reference"><span>ORDER REFERENCE</span><strong>{{ order.public_id }}</strong></div></div>
+<section class="detail-card">
+    <div class="detail-card-heading"><div><span class="detail-kicker">CUSTOMER</span><h2>{{ order.customer.display_name }}</h2></div><span class="detail-icon">♙</span></div>
+    <dl class="detail-grid"><div><dt>Mobile number</dt><dd>{{ order.customer.phone_number }}</dd></div><div><dt>Email</dt><dd>{{ order.customer.email|default:"Not provided" }}</dd></div></dl>
+</section>
+<section class="detail-card">
+    <div class="detail-card-heading"><div><span class="detail-kicker">DEVICE</span><h2>{{ order.device.manufacturer|default:"Device" }} {{ order.device.model_name }}</h2></div><span class="detail-icon">▱</span></div>
+    <dl class="detail-grid"><div><dt>Manufacturer</dt><dd>{{ order.device.manufacturer|default:"Not provided" }}</dd></div><div><dt>Model</dt><dd>{{ order.device.model_name }}</dd></div><div><dt>Color</dt><dd>{{ order.device.color|default:"Not provided" }}</dd></div><div><dt>Storage</dt><dd>{{ order.device.storage_capacity|default:"Not provided" }}</dd></div><div><dt>IMEI</dt><dd>{% if order.device.imei %}•••• {{ order.device.imei|slice:"-4:" }}{% else %}Not provided{% endif %}</dd></div><div><dt>Serial number</dt><dd>{% if order.device.serial_number %}•••• {{ order.device.serial_number|slice:"-4:" }}{% else %}Not provided{% endif %}</dd></div></dl>
+</section>
+<section class="detail-card">
+    <div class="detail-card-heading"><div><span class="detail-kicker">INTAKE</span><h2>Customer-reported issue</h2></div><span class="detail-icon">✎</span></div>
+    <p class="detail-issue">{{ order.customer_reported_issue }}</p>
+    <dl class="detail-grid detail-branch-grid"><div><dt>Registration branch</dt><dd>{{ order.registration_branch.name }}</dd></div><div><dt>Current operational branch</dt><dd>{{ order.operational_branch.name }}</dd></div></dl>
+</section>
+<section class="detail-card history-card">
+    <div class="detail-card-heading"><div><span class="detail-kicker">TRACEABILITY</span><h2>Order history</h2></div><span class="detail-icon">◷</span></div>
+    {% if audit_visible %}{% if audit_events %}
+    <ol class="audit-timeline">{% for event in audit_events %}<li class="audit-event"><span class="audit-marker"></span><div class="audit-event-content"><div class="audit-event-top"><strong>{{ event.display_action }}</strong><time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at|date:"d M Y · H:i" }}</time></div><p>{{ event.actor.get_full_name|default:event.actor.username|default:"System" }}{% if event.branch %} · {{ event.branch.name }}{% endif %}</p></div></li>{% endfor %}</ol>
+    {% else %}<p class="history-empty">No history events are visible in your current branch access scope.</p>{% endif %}
+    {% else %}<p class="history-empty">You can view the order, but your role does not include audit-history access.</p>{% endif %}
+</section>
+<div class="detail-future-note"><span>Next steps</span><p>Inspection, diagnostics, quotations, repair tasks, quality control, and handover will appear here as those workflows are introduced.</p></div>
+{% endblock %}

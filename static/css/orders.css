@@ -1,0 +1,58 @@
+/* Repair order list and detail pages */
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.order-page-heading{align-items:center}
+.order-search{display:flex;align-items:center;gap:12px;margin:0 0 20px;padding:11px 14px;border:1px solid #e7ebf0;border-radius:10px;background:#fff;box-shadow:var(--shadow)}
+.order-search>span{color:#81909f;font-size:22px}
+.order-search input{min-width:0;flex:1;height:39px;border:0;outline:0;color:var(--ink);font-size:12px}
+.order-search .button{min-height:38px}
+.clear-search,.pagination a,.detail-back a{color:#168b83;font-size:11px;font-weight:700}
+.orders-card,.detail-card{overflow:hidden;margin-bottom:17px;border:1px solid #e7ebf0;border-radius:11px;background:#fff;box-shadow:var(--shadow)}
+.orders-card-header{display:flex;align-items:center;justify-content:space-between;padding:21px 24px;border-bottom:1px solid #edf0f3}
+.orders-card-header h2{margin:0 0 5px;color:#26394c;font:700 15px "Manrope",sans-serif}
+.orders-card-header p{margin:0;color:#8794a1;font-size:10px}
+.orders-count{min-width:33px;padding:7px 9px;border-radius:7px;background:#edf7f5;color:#168b83;text-align:center;font-size:11px;font-weight:700}
+.orders-table-wrap{overflow-x:auto}
+.orders-table{width:100%;border-collapse:collapse;text-align:left}
+.orders-table th{padding:13px 15px;background:#fafbfc;color:#8996a3;font-size:8px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;white-space:nowrap}
+.orders-table td{padding:16px 15px;border-top:1px solid #eff2f4;color:#405266;font-size:10px;vertical-align:middle}
+.orders-table tbody tr:hover{background:#fbfdfd}
+.orders-table td strong{display:block;color:#34475a;font-size:10px;font-weight:700}
+.order-reference{color:#168b83;font-size:11px;font-weight:700}
+.order-subtext{display:block;margin-top:5px;color:#99a4af;font-size:8px}
+.issue-preview{display:block;max-width:180px;color:#718092;line-height:1.5}
+.row-open{width:27px;height:27px;display:grid;place-items:center;border-radius:7px;background:#edf7f5;color:#168b83;font-size:16px}
+.orders-empty{padding:58px 20px;text-align:center}
+.empty-icon{width:43px;height:43px;display:grid;place-items:center;margin:0 auto 15px;border-radius:12px;background:#edf7f5;color:#168b83;font-size:20px}
+.orders-empty h3{margin:0 0 7px;color:#2d4053;font:700 16px "Manrope",sans-serif}
+.orders-empty p{margin:0 auto 18px;color:#8794a1;font-size:11px}
+.pagination{display:flex;align-items:center;justify-content:space-between;padding:16px 21px;border-top:1px solid #edf0f3;color:#84919e;font-size:10px}
+.pagination div{display:flex;gap:15px}
+.detail-back{margin:-9px 0 19px;font-size:11px}
+.detail-page-heading{align-items:center}
+.detail-reference{display:flex;flex-direction:column;gap:6px;max-width:300px;padding:12px 15px;border-left:2px solid #c8e8e3;background:#f0f7f6}
+.detail-reference span,.detail-kicker{color:#7c9997;font-size:8px;font-weight:700;letter-spacing:1px}
+.detail-reference strong{overflow-wrap:anywhere;color:#315a59;font-size:10px}
+.detail-card-heading{display:flex;align-items:center;justify-content:space-between;padding:19px 23px;border-bottom:1px solid #edf0f3}
+.detail-card-heading h2{margin:5px 0 0;color:#26394c;font:700 16px "Manrope",sans-serif}
+.detail-icon{color:#91a6b3;font-size:21px}
+.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px;margin:0;padding:22px 24px}
+.detail-grid>div{min-width:0}
+.detail-grid dt{margin-bottom:6px;color:#929eaa;font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.detail-grid dd{overflow-wrap:anywhere;margin:0;color:#34485b;font-size:12px}
+.detail-issue{margin:0;padding:21px 24px 5px;color:#42566a;font-size:12px;line-height:1.7;white-space:pre-wrap}
+.detail-branch-grid{padding-top:20px}
+.audit-timeline{margin:0;padding:22px 25px 8px;list-style:none}
+.audit-event{position:relative;display:flex;gap:14px;min-height:61px}
+.audit-event:not(:last-child)::before{position:absolute;top:11px;bottom:-3px;left:4px;width:1px;background:#e2ecea;content:""}
+.audit-marker{z-index:1;width:9px;height:9px;flex:0 0 9px;margin-top:4px;border:2px solid #168b83;border-radius:50%;background:#fff}
+.audit-event-content{min-width:0;flex:1;padding-bottom:17px}
+.audit-event-top{display:flex;justify-content:space-between;gap:12px}
+.audit-event-top strong{color:#34485b;font-size:11px}
+.audit-event-top time{color:#929eaa;font-size:9px;white-space:nowrap}
+.audit-event-content p,.history-empty{margin:5px 0 0;color:#84919e;font-size:10px}
+.history-empty{padding:19px 24px 22px}
+.detail-future-note{padding:17px 20px;border:1px dashed #d8e4e5;border-radius:9px;background:#f8fbfb}
+.detail-future-note span{color:#168b83;font-size:9px;font-weight:700;letter-spacing:.8px;text-transform:uppercase}
+.detail-future-note p{margin:6px 0 0;color:#82909c;font-size:10px;line-height:1.6}
+@media(max-width:900px){.orders-table{min-width:760px}}
+@media(max-width:760px){.order-page-heading,.detail-page-heading{align-items:stretch}.order-page-heading>.button{width:100%}.order-search{flex-wrap:wrap}.order-search input{flex-basis:calc(100% - 45px)}.order-search .button{flex:1}.detail-reference{max-width:none}.detail-grid{grid-template-columns:1fr;gap:14px;padding:19px}.detail-card-heading{padding:17px 19px}.audit-event-top{flex-direction:column;gap:4px}}

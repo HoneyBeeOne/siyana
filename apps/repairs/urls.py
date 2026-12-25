@@ -6,6 +6,16 @@ app_name = "repairs"
 
 urlpatterns = [
     path(
+        "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/",
+        views.repair_order_list,
+        name="order_list",
+    ),
+    path(
+        "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/<uuid:public_id>/",
+        views.repair_order_detail,
+        name="order_detail",
+    ),
+    path(
         "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/customer-lookup/",
         views.customer_lookup,
         name="customer_lookup",

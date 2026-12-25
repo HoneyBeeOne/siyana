@@ -34,9 +34,9 @@ class RequireOrganizationPermissionTests(TestCase):
             status=OrganizationMembership.Status.ACTIVE,
         )
 
-        self.permission = OrganizationPermission.objects.create(
+        self.permission, _ = OrganizationPermission.objects.get_or_create(
             code="repairs.inspect",
-            name="Inspect repairs",
+            defaults={"name": "Inspect repairs"},
         )
 
         self.role = OrganizationRole.objects.create(

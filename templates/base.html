@@ -29,7 +29,7 @@
             <div class="nav-label">WORKSPACE</div>
             <nav class="main-nav" aria-label="Main navigation">
                 <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon">▦</span>Overview</a>
-                <a class="nav-item {% block repairs_nav_active %}is-active{% endblock %}" href="#" aria-current="page"><span class="nav-icon">▣</span>Repair orders<span class="nav-count">1</span></a>
+                <a class="nav-item {% block repairs_nav_active %}is-active{% endblock %}" href="{% if organization and branch %}{% url 'repairs:order_list' organization_id=organization.pk branch_id=branch.pk %}{% else %}#{% endif %}" {% if request.resolver_match.url_name == "order_list" or request.resolver_match.url_name == "order_detail" %}aria-current="page"{% endif %}><span class="nav-icon">▣</span>Repair orders</a>
                 <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon">♙</span>Customers</a>
                 <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon">▱</span>Devices</a>
                 <div class="nav-label nav-label-spaced">MANAGEMENT</div>

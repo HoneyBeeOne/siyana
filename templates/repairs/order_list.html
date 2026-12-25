@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Repair orders · Siyana{% endblock %}
+{% block breadcrumb %}Repair orders{% endblock %}
+{% block repairs_nav_active %}is-active{% endblock %}
+{% block extra_scripts %}<link rel="stylesheet" href="{% static 'css/orders.css' %}">{% endblock %}
+{% block content %}
+<div class="page-heading order-page-heading">
+    <div><div class="eyebrow"><span class="eyebrow-dot"></span>WORKSPACE <span class="eyebrow-slash">/</span> REPAIRS</div><h1>Repair orders</h1><p class="page-description">Track devices received by {{ branch.name }} and open an order to review its intake details.</p></div>
+    <a class="button button-primary" href="{% url 'repairs:intake' organization_id=organization.pk branch_id=branch.pk %}">＋ New repair order</a>
+</div>
+<form class="order-search" method="get" role="search">
+    <label class="visually-hidden" for="order-search-input">Search repair orders</label><span aria-hidden="true">⌕</span>
+    <input id="order-search-input" type="search" name="q" value="{{ search_query }}" placeholder="Search by order reference, customer, or device">
+    <button class="button button-secondary" type="submit">Search</button>
+    {% if search_query %}<a class="clear-search" href="{% url 'repairs:order_list' organization_id=organization.pk branch_id=branch.pk %}">Clear</a>{% endif %}
+</form>
+<section class="orders-card" aria-label="Repair orders">
+    <div class="orders-card-header"><div><h2>All repair orders</h2><p>{{ total_orders }} result{{ total_orders|pluralize }} for {{ branch.name }}</p></div><span class="orders-count">{{ total_orders }}</span></div>
+    {% if page_obj.object_list %}
+    <div class="orders-table-wrap"><table class="orders-table">
+        <thead><tr><th>Order</th><th>Customer</th><th>Device</th><th>Reported issue</th><th>Received</th><th></th></tr></thead>
+        <tbody>{% for order in page_obj %}
+            <tr>
+                <td><a class="order-reference" href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">#{{ order.public_id|truncatechars:13 }}</a><small class="order-subtext">{{ order.public_id }}</small></td>
+                <td><strong>{{ order.customer.display_name }}</strong></td>
+                <td><strong>{{ order.device.manufacturer|default:"Device" }} {{ order.device.model_name }}</strong><small class="order-subtext">{{ order.device.color }}{% if order.device.storage_capacity %} · {{ order.device.storage_capacity }}{% endif %}</small></td>
+                <td><span class="issue-preview">{{ order.customer_reported_issue|truncatechars:72 }}</span></td>
+                <td><strong>{{ order.received_at|date:"d M Y" }}</strong><small class="order-subtext">{{ order.received_at|date:"H:i" }}</small></td>
+                <td><a class="row-open" aria-label="Open repair order {{ order.public_id }}" href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">→</a></td>
+            </tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% if page_obj.paginator.num_pages > 1 %}<nav class="pagination" aria-label="Repair order pages"><span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span><div>{% if page_obj.has_previous %}<a href="?q={{ search_query|urlencode }}&page={{ page_obj.previous_page_number }}">← Previous</a>{% endif %}{% if page_obj.has_next %}<a href="?q={{ search_query|urlencode }}&page={{ page_obj.next_page_number }}">Next →</a>{% endif %}</div></nav>{% endif %}
+    {% else %}
+    <div class="orders-empty"><span class="empty-icon">▣</span><h3>{% if search_query %}No matching repair orders{% else %}No repair orders yet{% endif %}</h3><p>{% if search_query %}Try another order reference, customer name, or device model.{% else %}When a device is received at this branch, its repair order will appear here.{% endif %}</p>{% if not search_query %}<a class="button button-primary" href="{% url 'repairs:intake' organization_id=organization.pk branch_id=branch.pk %}">Receive a device <span>→</span></a>{% endif %}</div>
+    {% endif %}
+</section>
+{% endblock %}
