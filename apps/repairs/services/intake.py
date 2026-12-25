@@ -5,6 +5,7 @@ from django.utils import timezone
 from apps.audit.services import record_audit_event
 from apps.branches.services.context import BranchContext, resolve_branch_context
 from apps.customers.models import Customer
+from apps.customers.services.phone_numbers import normalize_phone_number
 from apps.devices.models import Device
 from apps.organizations.services.authorization import require_organization_permission
 from apps.repairs.models import RepairOrder
@@ -41,7 +42,7 @@ def create_repair_order_intake(
         permission_code=INTAKE_PERMISSION,
     )
 
-    if customer_id is not None and (customer_name or customer_phone_number):
+    if customer_id is not None and (customer_name or customer_email):
         raise ValidationError(
             "Choose an existing customer or provide details for a new customer, not both."
         )
@@ -70,6 +71,12 @@ def create_repair_order_intake(
                 customer = Customer.objects.get(pk=customer_id, organization=organization)
             except Customer.DoesNotExist as error:
                 raise PermissionDenied from error
+            if normalize_phone_number(customer.phone_number) != normalize_phone_number(
+                customer_phone_number or ""
+            ):
+                raise ValidationError(
+                    "The selected customer does not match the submitted mobile number."
+                )
             customer_created = False
         else:
             customer = Customer(

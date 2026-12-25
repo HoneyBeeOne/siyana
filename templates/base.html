@@ -1,13 +1,57 @@
+{% load static %}
 <!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101d2d">
     <title>{% block title %}Siyana{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/siyana.css' %}">
+    {% block extra_scripts %}{% endblock %}
 </head>
-<body>
-    <main>
-        {% block content %}{% endblock %}
-    </main>
+<body class="{% block body_class %}app-body{% endblock %}">
+    {% block shell %}
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" href="#" aria-label="Siyana home">
+                <span class="brand-mark">S</span>
+                <span class="brand-copy"><strong>siyana</strong><small>REPAIR OPERATIONS</small></span>
+            </a>
+            <div class="workspace-label">WORKSPACE</div>
+            <div class="workspace-card">
+                <span class="workspace-icon">⌂</span>
+                <span><strong>{{ organization.name|default:"Your workspace" }}</strong><small>{{ branch.name|default:"Select a branch" }}</small></span>
+                <span class="workspace-chevron">⌄</span>
+            </div>
+            <div class="nav-label">WORKSPACE</div>
+            <nav class="main-nav" aria-label="Main navigation">
+                <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon">▦</span>Overview</a>
+                <a class="nav-item {% block repairs_nav_active %}is-active{% endblock %}" href="#" aria-current="page"><span class="nav-icon">▣</span>Repair orders<span class="nav-count">1</span></a>
+                <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon">♙</span>Customers</a>
+                <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon">▱</span>Devices</a>
+                <div class="nav-label nav-label-spaced">MANAGEMENT</div>
+                <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon">▤</span>Inventory</a>
+                <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon">◷</span>Reports</a>
+            </nav>
+            <div class="sidebar-bottom">
+                <div class="help-card"><span class="help-icon">?</span><div><strong>Need a hand?</strong><small>Help with your workspace</small></div><span class="help-arrow">↗</span></div>
+                <div class="sidebar-user"><span class="avatar">{{ request.user.username|default:"U"|slice:":1"|upper }}</span><span class="user-copy"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>Workspace member</small></span><span class="user-menu">···</span></div>
+            </div>
+        </aside>
+        <div class="main-column">
+            <header class="topbar">
+                <div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><strong>{% block breadcrumb %}Repair orders{% endblock %}</strong></div>
+                <div class="topbar-actions"><span class="status-indicator"><i></i> All systems operational</span><button class="icon-button" type="button" aria-label="Notifications">♧</button><span class="topbar-avatar">{{ request.user.username|default:"U"|slice:":1"|upper }}</span></div>
+            </header>
+            <main class="page-content">
+                {% block content %}{% endblock %}
+            </main>
+            <footer class="app-footer"><span>SIYANA <span class="footer-dot">·</span> Repair operations, made clear.</span><span>Preview environment</span></footer>
+        </div>
+    </div>
+    {% endblock %}
 </body>
 </html>

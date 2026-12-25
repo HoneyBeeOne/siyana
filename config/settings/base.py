@@ -5,6 +5,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 SECRET_KEY = os.environ.get("SIYANA_SECRET_KEY", "")
 DEBUG = False
+SIYANA_INTAKE_DIAGNOSTICS = os.environ.get(
+    "SIYANA_INTAKE_DIAGNOSTICS", ""
+).strip().lower() in {"1", "true", "yes", "on"}
 
 ALLOWED_HOSTS = [
     host.strip() for host in os.environ.get("SIYANA_ALLOWED_HOSTS", "").split(",") if host.strip()
@@ -94,3 +97,5 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+STATICFILES_DIRS = [BASE_DIR / "static"]

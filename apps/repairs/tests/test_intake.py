@@ -116,7 +116,7 @@ class RepairOrderIntakeTests(TestCase):
         order = self.create_intake(
             customer_id=customer.pk,
             customer_name=None,
-            customer_phone_number=None,
+            customer_phone_number=customer.phone_number,
             device_id=device.pk,
             manufacturer="",
             device_model=None,
@@ -139,7 +139,7 @@ class RepairOrderIntakeTests(TestCase):
         order = self.create_intake(
             customer_id=customer.pk,
             customer_name=None,
-            customer_phone_number=None,
+            customer_phone_number=customer.phone_number,
         )
         self.assertEqual(order.customer, customer)
         self.assertEqual(order.device.customer, customer)
@@ -194,7 +194,7 @@ class RepairOrderIntakeTests(TestCase):
             self.create_intake(
                 customer_id=local_customer.pk,
                 customer_name=None,
-                customer_phone_number=None,
+                customer_phone_number=local_customer.phone_number,
                 device_id=foreign_device.pk,
                 manufacturer="",
                 device_model=None,
@@ -222,12 +222,26 @@ class RepairOrderIntakeTests(TestCase):
             self.create_intake(
                 customer_id=customer.pk,
                 customer_name=None,
-                customer_phone_number=None,
+                customer_phone_number=customer.phone_number,
                 device_id=device.pk,
                 manufacturer="",
                 device_model=None,
                 imei="",
             )
+
+    def test_rejects_existing_customer_when_mobile_number_does_not_match(self):
+        customer = Customer.objects.create(
+            organization=self.organization,
+            display_name="Existing Customer",
+            phone_number="+201000000011",
+        )
+        with self.assertRaises(ValidationError):
+            self.create_intake(
+                customer_id=customer.pk,
+                customer_name=None,
+                customer_phone_number="+201000000012",
+            )
+        self.assertEqual(RepairOrder.objects.count(), 0)
 
     def test_rejects_ambiguous_customer_input(self):
         with self.assertRaises(ValidationError):

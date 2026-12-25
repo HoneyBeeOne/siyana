@@ -1,82 +1,165 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}New repair intake · Siyana{% endblock %}
+{% block breadcrumb %}New repair intake{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/repair-intake-wizard.js' %}" defer></script>{% endblock %}
 
 {% block content %}
-<section class="page-header">
-    <p>{{ organization.name }} / {{ branch.name }}</p>
-    <h1>Receive a device</h1>
-    <p>Register the customer, device, and reported issue. Inspection and repair work are separate steps.</p>
-</section>
+<div class="page-heading intake-page-heading">
+    <div>
+        <h1>Receive a device</h1>
+        <p class="page-description">{{ branch.name }} · {{ organization.name }}</p>
+    </div>
+</div>
 
 {% if messages %}
     {% for message in messages %}
-        <div role="status">{{ message }}</div>
+        <div class="alert alert-success" role="status"><span class="alert-icon">✓</span>{{ message }}</div>
     {% endfor %}
 {% endif %}
 
 {% if created_order %}
-    <section aria-labelledby="created-heading">
-        <h2 id="created-heading">Intake created</h2>
-        <p>Reference: <strong>{{ created_order.public_id }}</strong></p>
-        <p>Customer: {{ created_order.customer.display_name }}</p>
-        <p>Device: {{ created_order.device }}</p>
+    <section class="success-panel" aria-labelledby="created-heading">
+        <div class="success-symbol">✓</div>
+        <div class="success-copy"><span class="success-kicker">ALL SET</span><h2 id="created-heading">Intake created</h2><p>The device has been registered and the repair order is ready for its next step.</p></div>
+        <div class="success-reference"><span>ORDER REFERENCE</span><strong>{{ created_order.public_id }}</strong></div>
+        <div class="success-details"><span>{{ created_order.customer.display_name }}</span><span>{{ created_order.device }}</span></div>
     </section>
 {% endif %}
 
-<form method="post">
+<form method="post" class="intake-form wizard-form" data-wizard data-diagnostics-enabled="{{ intake_diagnostics_enabled|yesno:'true,false' }}">
     {% csrf_token %}
     {% if form.non_field_errors %}
-        <div role="alert">{{ form.non_field_errors }}</div>
+        <div class="alert alert-error" role="alert">{{ form.non_field_errors }}</div>
     {% endif %}
 
-    <fieldset>
-        <legend>Customer</legend>
-        <div class="form-field">
-            {{ form.customer_id.label_tag }}
-            {{ form.customer_id }}
-            {% for error in form.customer_id.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+    <div class="wizard-progress" aria-label="Repair intake progress">
+        <div class="wizard-progress-top">
+            <span class="wizard-progress-count" data-progress-count>Step 1 of 4</span>
+            <button type="button" class="tour-launch" data-tour-launch>How this works</button>
         </div>
-        <p>Or register a new customer:</p>
-        {% for field in form %}
-            {% if field.name == "customer_name" or field.name == "customer_phone_number" or field.name == "customer_email" %}
-                <div class="form-field">
-                    {{ field.label_tag }}
-                    {{ field }}
-                    {% for error in field.errors %}<p role="alert">{{ error }}</p>{% endfor %}
-                </div>
-            {% endif %}
-        {% endfor %}
-    </fieldset>
+        <div class="wizard-progress-track" role="progressbar" aria-label="Intake progress" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1">
+            <span data-progress-bar></span>
+        </div>
+    </div>
 
-    <fieldset>
-        <legend>Device</legend>
-        <div class="form-field">
-            {{ form.device_id.label_tag }}
+    <section class="form-card wizard-panel" data-step="1" aria-labelledby="customer-step-heading">
+        <div class="card-heading">
+            <div><h2 id="customer-step-heading">Who is the customer?</h2></div>
+        </div>
+        <div class="card-body">
+            <div data-customer-lookup data-lookup-url="{% url 'repairs:customer_lookup' organization_id=organization.pk branch_id=branch.pk %}">
+                <div class="form-field" data-tour-target="customer-phone-field">
+                    {{ form.customer_phone_number.label_tag }}
+                    {{ form.customer_phone_number }}
+                    <p class="field-hint">Enter the mobile number. Siyana will check whether this customer already exists.</p>
+                    {% for error in form.customer_phone_number.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+                </div>
+                {{ form.customer_id }}
+                {% for error in form.customer_id.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+                <div class="customer-lookup-status" data-customer-status role="status" aria-live="polite" hidden></div>
+                <div class="customer-match-list" data-customer-matches hidden></div>
+                <div class="customer-selected" data-customer-selected hidden>
+                    <div class="customer-selected-heading"><span class="customer-status-icon">✓</span><strong>Customer identified</strong></div>
+                    <div data-customer-selected-details></div>
+                    <button type="button" class="text-button" data-customer-change>Change mobile number</button>
+                </div>
+                <div class="customer-not-found" data-customer-not-found hidden>
+                    <p>No customer was found with this mobile number.</p>
+                    <button type="button" class="button button-secondary" data-customer-create>＋ Add a new customer</button>
+                </div>
+                <div class="choice-content customer-new-fields" data-customer-new hidden>
+                    <div class="form-grid form-grid-two">
+                        <div class="form-field">
+                            {{ form.customer_name.label_tag }}{{ form.customer_name }}
+                            {% for error in form.customer_name.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div class="form-field">
+                            {{ form.customer_email.label_tag }}{{ form.customer_email }}
+                            {% for error in form.customer_email.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="form-card wizard-panel" data-step="2" aria-labelledby="device-step-heading" hidden>
+        <div class="card-heading">
+            <div>
+                <h2 id="device-step-heading">Which device are we receiving?</h2>
+                <p>Choose how you want to identify the device.</p>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="device-picker" data-device-picker data-choice-group="device"
+                 data-devices-url="{% url 'repairs:customer_devices' organization_id=organization.pk branch_id=branch.pk %}"
+                 data-tour-target="device-choice">
+                <p class="field-hint" data-device-picker-status role="status" aria-live="polite">Identify the customer first to see their registered devices.</p>
+                <div class="device-list" data-device-list role="group" aria-label="Choose one of the customer's registered devices" hidden></div>
+                <button type="button" class="device-add-button" data-device-add hidden>＋ Add a new device</button>
+                <button type="button" class="text-button device-back-button" data-device-back hidden>← Choose an existing device</button>
+            </div>
             {{ form.device_id }}
-            {% for error in form.device_id.errors %}<p role="alert">{{ error }}</p>{% endfor %}
-        </div>
-        <p>Or register a new device:</p>
-        {% for field in form %}
-            {% if field.name == "manufacturer" or field.name == "device_model" or field.name == "imei" or field.name == "serial_number" or field.name == "color" or field.name == "storage_capacity" %}
-                <div class="form-field">
-                    {{ field.label_tag }}
-                    {{ field }}
-                    {% for error in field.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+            {% for error in form.device_id.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+            <div class="choice-content" data-device-existing hidden></div>
+            <div class="choice-content" data-device-new data-tour-target="device-new-fields" hidden>
+                <div class="form-grid form-grid-two">
+                    {% for field in form %}
+                        {% if field.name == "manufacturer" or field.name == "device_model" or field.name == "imei" or field.name == "serial_number" or field.name == "color" or field.name == "storage_capacity" %}
+                            <div class="form-field">
+                                {{ field.label_tag }}{{ field }}
+                                {% for error in field.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+                            </div>
+                        {% endif %}
+                    {% endfor %}
                 </div>
-            {% endif %}
-        {% endfor %}
-    </fieldset>
-
-    <fieldset>
-        <legend>Reported issue</legend>
-        <div class="form-field">
-            {{ form.customer_reported_issue.label_tag }}
-            {{ form.customer_reported_issue }}
-            {% for error in form.customer_reported_issue.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+            </div>
         </div>
-    </fieldset>
+    </section>
 
-    <button type="submit">Create repair intake</button>
+    <section class="form-card wizard-panel" data-step="3" aria-labelledby="issue-step-heading" hidden>
+        <div class="card-heading">
+            <div><h2 id="issue-step-heading">What seems to be the problem?</h2></div>
+        </div>
+        <div class="card-body">
+            <div class="form-field" data-tour-target="issue-field">
+                {{ form.customer_reported_issue.label_tag }}{{ form.customer_reported_issue }}
+                {% for error in form.customer_reported_issue.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <section class="form-card wizard-panel" data-step="4" aria-labelledby="review-step-heading" data-tour-target="review-step-heading" hidden>
+        <div class="card-heading">
+            <div><h2 id="review-step-heading">Review the repair intake</h2></div>
+        </div>
+        <div class="card-body">
+            <div class="review-section"><div class="review-section-heading"><strong>Customer</strong><button type="button" class="text-button" data-edit-step="1">Edit</button></div><dl class="review-grid" data-review-customer></dl></div>
+            <div class="review-section"><div class="review-section-heading"><strong>Device</strong><button type="button" class="text-button" data-edit-step="2">Edit</button></div><dl class="review-grid" data-review-device></dl></div>
+            <div class="review-section"><div class="review-section-heading"><strong>Reported issue</strong><button type="button" class="text-button" data-edit-step="3">Edit</button></div><p class="review-issue" data-review-issue></p></div>
+        </div>
+    </section>
+
+    <div class="wizard-validation" data-wizard-error role="alert" hidden></div>
+    <div class="form-actions wizard-actions">
+        <span class="wizard-step-context" data-step-context>Customer details</span>
+        <div class="wizard-buttons">
+            <button type="button" class="button button-secondary" data-back hidden>← Back</button>
+            <button type="button" class="button button-primary" data-next>Continue <span>→</span></button>
+            <button type="submit" class="button button-primary" data-submit hidden>Create repair order <span>✓</span></button>
+        </div>
+    </div>
+    <div class="guided-tour" data-guided-tour hidden>
+        <div class="guided-tour-backdrop" data-tour-backdrop></div>
+        <section class="guided-tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+            <div class="guided-tour-top"><span data-tour-counter>GUIDE 1 OF 5</span><button type="button" data-tour-close aria-label="Close tour">×</button></div>
+            <h3 id="tour-title" data-tour-title></h3>
+            <p data-tour-copy></p>
+            <div class="guided-tour-actions"><button type="button" class="tour-skip" data-tour-skip>Skip tour</button><div><button type="button" class="button button-secondary" data-tour-back hidden>Back</button><button type="button" class="button button-primary" data-tour-next>Next <span>→</span></button></div></div>
+        </section>
+    </div>
+    <noscript><p class="field-hint">JavaScript is required for the guided intake experience. Enable JavaScript to continue.</p></noscript>
 </form>
 {% endblock %}

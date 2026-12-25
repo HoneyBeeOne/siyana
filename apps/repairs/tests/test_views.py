@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.audit.models import AuditEvent
@@ -85,7 +85,32 @@ class RepairOrderIntakeViewTests(TestCase):
         self.assertTemplateUsed(response, "repairs/intake.html")
         self.assertContains(response, "Receive a device")
         self.assertContains(response, "Customer")
-        self.assertContains(response, "Existing device")
+        self.assertContains(response, "registered devices")
+        self.assertContains(response, "Mobile number")
+        self.assertContains(response, "Add a new customer")
+        self.assertContains(response, "data-customer-lookup")
+        self.assertContains(response, "Add a new device")
+        self.assertContains(response, "How this works")
+        self.assertContains(response, "data-guided-tour")
+        self.assertContains(response, "Step 1 of 4")
+        self.assertContains(response, 'data-step="1"')
+        self.assertContains(response, 'data-step="4"')
+        self.assertContains(response, "Review the repair intake")
+        self.assertContains(response, "repair-intake-wizard.js")
+
+    def test_intake_diagnostics_are_disabled_by_default(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-diagnostics-enabled="false"')
+        self.assertNotContains(response, "Development diagnostics enabled")
+
+    @override_settings(SIYANA_INTAKE_DIAGNOSTICS=True)
+    def test_intake_diagnostics_can_be_enabled_by_environment_setting(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-diagnostics-enabled="true"')
 
     def test_post_creates_order_and_shows_confirmation(self):
         self.client.force_login(self.user)
@@ -119,6 +144,7 @@ class RepairOrderIntakeViewTests(TestCase):
             self.url,
             {
                 "customer_id": customer.pk,
+                "customer_phone_number": customer.phone_number,
                 "device_id": device.pk,
                 "customer_reported_issue": "Battery drains quickly.",
             },
@@ -144,6 +170,7 @@ class RepairOrderIntakeViewTests(TestCase):
             self.url,
             {
                 "customer_id": customer.pk,
+                "customer_phone_number": customer.phone_number,
                 "device_model": "Pixel 9",
                 "manufacturer": "Google",
                 "customer_reported_issue": "Charging port is loose.",
@@ -200,6 +227,7 @@ class RepairOrderIntakeViewTests(TestCase):
             self.url,
             {
                 "customer_id": customer.pk,
+                "customer_phone_number": customer.phone_number,
                 "device_id": device.pk,
                 "customer_reported_issue": "Broken screen.",
             },
@@ -227,6 +255,128 @@ class RepairOrderIntakeViewTests(TestCase):
         self.assertContains(response, "This field is required.")
         self.assertEqual(Customer.objects.count(), 0)
         self.assertEqual(RepairOrder.objects.count(), 0)
+
+    def customer_lookup_url(self):
+        return reverse(
+            "repairs:customer_lookup",
+            kwargs={"organization_id": self.organization.pk, "branch_id": self.branch.pk},
+        )
+
+    def customer_devices_url(self):
+        return reverse(
+            "repairs:customer_devices",
+            kwargs={"organization_id": self.organization.pk, "branch_id": self.branch.pk},
+        )
+
+    def test_customer_devices_returns_only_the_selected_customers_devices(self):
+        customer = Customer.objects.create(
+            organization=self.organization,
+            display_name="Device Owner",
+            phone_number="+201000000020",
+        )
+        other_customer = Customer.objects.create(
+            organization=self.organization,
+            display_name="Another Owner",
+            phone_number="+201000000021",
+        )
+        device = Device.objects.create(
+            organization=self.organization,
+            customer=customer,
+            manufacturer="Samsung",
+            model_name="Galaxy S24",
+            color="Black",
+            storage_capacity="256 GB",
+            imei="123456789012345",
+        )
+        Device.objects.create(
+            organization=self.organization,
+            customer=other_customer,
+            model_name="Pixel 9",
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(self.customer_devices_url(), {"customer_id": customer.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["devices"], [{
+            "id": device.pk,
+            "manufacturer": "Samsung",
+            "model_name": "Galaxy S24",
+            "label": "Samsung Galaxy S24",
+            "color": "Black",
+            "storage_capacity": "256 GB",
+            "imei_suffix": "2345",
+        }])
+        self.assertNotIn("123456789012345", response.content.decode())
+
+    def test_customer_devices_does_not_disclose_foreign_organization(self):
+        foreign_org = Organization.objects.create(name="Foreign Devices", slug="foreign-devices")
+        foreign_customer = Customer.objects.create(
+            organization=foreign_org,
+            display_name="Foreign Owner",
+            phone_number="+201000000022",
+        )
+        Device.objects.create(
+            organization=foreign_org, customer=foreign_customer, model_name="Private Phone"
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(
+            self.customer_devices_url(), {"customer_id": foreign_customer.pk}
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["devices"], [])
+
+    def test_customer_devices_requires_intake_permission(self):
+        self.membership.role_assignments.all().delete()
+        self.client.force_login(self.user)
+        response = self.client.get(self.customer_devices_url(), {"customer_id": 1})
+        self.assertEqual(response.status_code, 403)
+
+    def test_customer_lookup_returns_matching_customer(self):
+        customer = Customer.objects.create(
+            organization=self.organization,
+            display_name="Lookup Customer",
+            phone_number="+20 100-000-0007",
+            email="lookup@example.com",
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(self.customer_lookup_url(), {"phone": "+201000000007"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["matches"],
+            [
+                {
+                    "id": customer.pk,
+                    "name": "Lookup Customer",
+                    "phone_number": "+20 100-000-0007",
+                    "email": "lookup@example.com",
+                }
+            ],
+        )
+
+    def test_customer_lookup_returns_all_duplicate_matches(self):
+        for name in ("First Shared Customer", "Second Shared Customer"):
+            Customer.objects.create(
+                organization=self.organization, display_name=name, phone_number="01000000008"
+            )
+        self.client.force_login(self.user)
+        response = self.client.get(self.customer_lookup_url(), {"phone": "+201000000008"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()["matches"]), 2)
+
+    def test_customer_lookup_does_not_disclose_other_organizations(self):
+        other = Organization.objects.create(name="Private Org", slug="private-org")
+        Customer.objects.create(
+            organization=other, display_name="Private Customer", phone_number="01000000009"
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(self.customer_lookup_url(), {"phone": "+201000000009"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["matches"], [])
+
+    def test_customer_lookup_requires_intake_permission(self):
+        self.membership.role_assignments.all().delete()
+        self.client.force_login(self.user)
+        response = self.client.get(self.customer_lookup_url(), {"phone": "+201000000010"})
+        self.assertEqual(response.status_code, 403)
 
     def test_malformed_confirmation_reference_does_not_raise(self):
         self.client.force_login(self.user)

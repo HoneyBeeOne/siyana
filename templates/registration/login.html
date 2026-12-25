@@ -1,13 +1,41 @@
 {% extends "base.html" %}
-
 {% block title %}Sign in · Siyana{% endblock %}
-
-{% block content %}
-<h1>Sign in to Siyana</h1>
-<form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <input type="hidden" name="next" value="{{ next }}">
-    <button type="submit">Sign in</button>
-</form>
+{% block body_class %}login-body{% endblock %}
+{% block shell %}
+<div class="login-layout">
+    <section class="login-story">
+        <a class="brand brand-light" href="#"><span class="brand-mark">S</span><span class="brand-copy"><strong>siyana</strong><small>REPAIR OPERATIONS</small></span></a>
+        <div class="story-content">
+            <span class="story-overline">A CLEARER WAY TO REPAIR</span>
+            <h1>Every repair.<br><em>Under control.</em></h1>
+            <p>Bring your repair workflow, your team, and every device together in one thoughtful workspace.</p>
+            <div class="story-points"><span><i>✓</i> Know what's happening at every step</span><span><i>✓</i> Keep every device and decision traceable</span><span><i>✓</i> Give your team room to do great work</span></div>
+        </div>
+        <div class="story-footer">SIYANA <span>·</span> BUILT FOR THE PEOPLE WHO FIX THINGS.</div>
+        <div class="story-decoration story-decoration-one"></div><div class="story-decoration story-decoration-two"></div>
+    </section>
+    <section class="login-panel">
+        <div class="login-form-wrap">
+            <div class="login-mobile-brand"><span class="brand-mark">S</span><strong>siyana</strong></div>
+            <span class="login-welcome">WELCOME BACK</span>
+            <h2>Sign in to your workspace</h2>
+            <p class="login-subtitle">Enter your details below to continue.</p>
+            {% if form.non_field_errors %}<div class="alert alert-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+            <form method="post" class="login-form">
+                {% csrf_token %}
+                {% for field in form %}
+                    <div class="form-field">
+                        {{ field.label_tag }}
+                        {{ field }}
+                        {% for error in field.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+                    </div>
+                {% endfor %}
+                <input type="hidden" name="next" value="{{ next }}">
+                <button type="submit" class="button button-primary login-submit">Sign in <span>→</span></button>
+            </form>
+            <p class="login-footnote">Your workspace is private and secure.</p>
+        </div>
+        <div class="login-panel-footer">© Siyana <span>·</span> Repair operations platform</div>
+    </section>
+</div>
 {% endblock %}
