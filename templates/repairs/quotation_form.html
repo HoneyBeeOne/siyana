@@ -29,6 +29,11 @@
         </section>
         {% endfor %}
         <div class="form-field task-form-field">
+            <label for="{{ terms_form.valid_until.id_for_label }}">{{ terms_form.valid_until.label }}</label>
+            {{ terms_form.valid_until }}
+            {% for error in terms_form.valid_until.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+        <div class="form-field task-form-field">
             <label for="{{ terms_form.terms.id_for_label }}">{{ terms_form.terms.label }}</label>
             {{ terms_form.terms }}
             {% for error in terms_form.terms.errors %}<span class="field-error">{{ error }}</span>{% endfor %}

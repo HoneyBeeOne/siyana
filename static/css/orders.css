@@ -220,3 +220,73 @@
 .quotation-delete-control { display: inline-flex; align-items: center; gap: 10px; }
 .quotation-delete-control input[type="checkbox"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .quotation-item-form[hidden] { display: none !important; }
+
+.quotation-lifecycle-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 0.75rem 0;
+}
+
+.quotation-lifecycle-form label {
+    flex-basis: 100%;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.quotation-lifecycle-form input {
+    flex: 1 1 16rem;
+    min-width: 12rem;
+}
+
+.quotation-revision-details { flex-basis: 100%; margin: 0 0 0 47px; color: #526477; font-size: 12px; }
+.quotation-revision-details summary { cursor: pointer; color: #168b83; font-weight: 700; }
+.quotation-revision-items { padding: 10px 0 3px; }
+.quotation-revision-items > div { padding: 7px 0; border-bottom: 1px solid #edf0f3; }
+.quotation-revision-items strong, .quotation-revision-items small { display: block; }
+.quotation-revision-items small { margin-top: 4px; color: #8996a2; line-height: 1.5; }
+.quotation-revision-items p { margin: 9px 0 0; font-size: 11px; line-height: 1.6; }
+
+
+/* Keep each quotation revision as a compact, aligned row on the order page. */
+.quotation-list-item {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 22px;
+    border-bottom: 1px solid #f0f2f4;
+}
+.quotation-list-item .inspection-list-copy { min-width: 0; }
+.quotation-list-item .inspection-list-copy strong { font-size: 15px; line-height: 1.4; }
+.quotation-list-item .inspection-list-copy small {
+    display: block;
+    margin-top: 6px;
+    color: #718092;
+    font-size: 12px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+.quotation-list-item .inspection-status { justify-self: end; }
+.quotation-list-item .quotation-revision-details,
+.quotation-list-item > form,
+.quotation-list-item > .button {
+    grid-column: 2 / -1;
+    min-width: 0;
+}
+.quotation-list-item .quotation-revision-details { margin: 2px 0 0; font-size: 13px; }
+.quotation-list-item > form { margin: 0; }
+.quotation-list-item .quotation-lifecycle-form { display: flex; align-items: center; gap: 10px; }
+.quotation-list-item .quotation-lifecycle-form label { flex: 0 0 100%; }
+.quotation-list-item .quotation-lifecycle-form input { flex: 1 1 240px; min-width: 0; }
+@media (max-width: 760px) {
+    .quotation-list-item { grid-template-columns: 32px minmax(0, 1fr); padding: 15px; gap: 10px; }
+    .quotation-list-item .inspection-status { grid-column: 2; justify-self: start; }
+    .quotation-list-item .quotation-revision-details,
+    .quotation-list-item > form,
+    .quotation-list-item > .button { grid-column: 2; }
+    .quotation-list-item .quotation-lifecycle-form { align-items: stretch; flex-direction: column; }
+    .quotation-list-item .quotation-lifecycle-form label { flex-basis: auto; }
+}

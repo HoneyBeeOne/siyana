@@ -1,4 +1,6 @@
+from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -20,7 +22,14 @@ from apps.organizations.models import (
 )
 from apps.organizations.services.context import resolve_organization_context
 from apps.repairs.models import QuotationRevision, RepairOrder, RepairTask
-from apps.repairs.services import create_quotation_draft, update_quotation_draft
+from apps.repairs.services import (
+    cancel_quotation_revision,
+    create_quotation_draft,
+    create_quotation_revision,
+    expire_quotation_revision,
+    issue_quotation_revision,
+    update_quotation_draft,
+)
 
 User = get_user_model()
 
@@ -43,6 +52,8 @@ class QuotationDraftWorkflowTests(TestCase):
         )
         self.inspect_permission = self.grant("repairs.inspect")
         self.quote_permission = self.grant("repairs.quotations.manage")
+        self.issue_permission = self.grant("repairs.quotations.issue")
+        self.lifecycle_permission = self.grant("repairs.quotations.lifecycle")
         self.customer = Customer.objects.create(
             organization=self.organization,
             display_name="Quotation Customer",
@@ -193,8 +204,11 @@ class QuotationDraftWorkflowTests(TestCase):
 
     def test_non_draft_items_cannot_be_changed_or_deleted(self):
         revision = self.create_draft()
-        revision.status = QuotationRevision.Status.ISSUED
-        revision.save()
+        revision = issue_quotation_revision(
+            organization_context=self.organization_context,
+            branch_context=self.branch_context,
+            revision_id=revision.pk,
+        )
         item = revision.items.get()
         item.description = "Changed after issue"
         with self.assertRaises(ValidationError):
@@ -208,6 +222,132 @@ class QuotationDraftWorkflowTests(TestCase):
         revision.status = QuotationRevision.Status.DRAFT
         with self.assertRaises(ValidationError):
             revision.save()
+
+    def test_issue_records_actor_and_freezes_revision(self):
+        revision = self.create_draft()
+        issued = issue_quotation_revision(
+            organization_context=self.organization_context,
+            branch_context=self.branch_context,
+            revision_id=revision.pk,
+        )
+        self.assertEqual(issued.status, QuotationRevision.Status.ISSUED)
+        self.assertEqual(issued.issued_by, self.user)
+        self.assertIsNotNone(issued.issued_at)
+        self.assertTrue(AuditEvent.objects.filter(action="quotation.revision_issued").exists())
+        with self.assertRaises(ValidationError):
+            revision.status = QuotationRevision.Status.CANCELLED
+            revision.save()
+
+    def test_issue_permission_is_separate_from_draft_management(self):
+        OrganizationRolePermission.objects.filter(role=self.role, permission=self.issue_permission).delete()
+        revision = self.create_draft()
+        with self.assertRaises(PermissionDenied):
+            issue_quotation_revision(
+                organization_context=self.organization_context,
+                branch_context=self.branch_context,
+                revision_id=revision.pk,
+            )
+        revision.refresh_from_db()
+        self.assertEqual(revision.status, QuotationRevision.Status.DRAFT)
+
+    def test_successor_revision_preserves_source_and_supersedes_on_issue(self):
+        source = self.create_draft()
+        source = issue_quotation_revision(
+            organization_context=self.organization_context,
+            branch_context=self.branch_context,
+            revision_id=source.pk,
+        )
+        original_item = source.items.get()
+        successor = create_quotation_revision(
+            organization_context=self.organization_context,
+            branch_context=self.branch_context,
+            source_revision_id=source.pk,
+            reason="Customer requested a different repair option.",
+        )
+        self.assertEqual(successor.revision_number, 2)
+        self.assertEqual(successor.items.get().description, original_item.description)
+        successor_item = successor.items.get()
+        successor_item.description = "Updated replacement option"
+        successor_item.save()
+        original_item.refresh_from_db()
+        self.assertEqual(original_item.description, "Replace charging port assembly")
+        successor = issue_quotation_revision(
+            organization_context=self.organization_context,
+            branch_context=self.branch_context,
+            revision_id=successor.pk,
+        )
+        source.refresh_from_db()
+        self.assertEqual(source.status, QuotationRevision.Status.SUPERSEDED)
+        self.assertEqual(source.superseded_by_revision, successor)
+        self.assertEqual(source.superseded_by, self.user)
+        self.assertEqual(successor.status, QuotationRevision.Status.ISSUED)
+        self.assertTrue(AuditEvent.objects.filter(action="quotation.revision_superseded").exists())
+
+    def test_cancellation_requires_reason_and_preserves_actor(self):
+        revision = self.create_draft()
+        revision = issue_quotation_revision(
+            organization_context=self.organization_context,
+            branch_context=self.branch_context,
+            revision_id=revision.pk,
+        )
+        with self.assertRaises(ValidationError):
+            cancel_quotation_revision(
+                organization_context=self.organization_context,
+                branch_context=self.branch_context,
+                revision_id=revision.pk,
+                reason="  ",
+            )
+        cancelled = cancel_quotation_revision(
+            organization_context=self.organization_context,
+            branch_context=self.branch_context,
+            revision_id=revision.pk,
+            reason="Customer no longer wants this proposal.",
+        )
+        self.assertEqual(cancelled.status, QuotationRevision.Status.CANCELLED)
+        self.assertEqual(cancelled.cancelled_by, self.user)
+        self.assertEqual(cancelled.cancellation_reason, "Customer no longer wants this proposal.")
+
+    def test_expiry_requires_passed_validity_deadline(self):
+        revision = self.create_draft()
+        revision.valid_until = timezone.now() + timedelta(days=1)
+        revision.save(update_fields=["valid_until"])
+        revision = issue_quotation_revision(
+            organization_context=self.organization_context,
+            branch_context=self.branch_context,
+            revision_id=revision.pk,
+        )
+        with self.assertRaises(ValidationError):
+            expire_quotation_revision(
+                organization_context=self.organization_context,
+                branch_context=self.branch_context,
+                revision_id=revision.pk,
+            )
+        deadline = revision.valid_until
+        with patch("django.utils.timezone.now", return_value=deadline + timedelta(seconds=1)):
+            expired = expire_quotation_revision(
+                organization_context=self.organization_context,
+                branch_context=self.branch_context,
+                revision_id=revision.pk,
+            )
+        self.assertEqual(expired.status, QuotationRevision.Status.EXPIRED)
+        self.assertEqual(expired.expired_by, self.user)
+        self.assertIsNotNone(expired.expired_at)
+
+    def test_lifecycle_permissions_are_separate(self):
+        OrganizationRolePermission.objects.filter(role=self.role, permission=self.lifecycle_permission).delete()
+        revision = self.create_draft()
+        revision = issue_quotation_revision(
+            organization_context=self.organization_context,
+            branch_context=self.branch_context,
+            revision_id=revision.pk,
+        )
+        with self.assertRaises(PermissionDenied):
+            cancel_quotation_revision(
+                organization_context=self.organization_context,
+                branch_context=self.branch_context,
+                revision_id=revision.pk,
+                reason="Withdrawn.",
+            )
 
     def test_order_page_exposes_draft_creation_only_with_permission(self):
         self.client.force_login(self.user)
@@ -266,6 +406,85 @@ class QuotationDraftWorkflowTests(TestCase):
         self.assertEqual(revision.items.get().task, self.task)
         self.assertEqual(revision.grand_total, Decimal("1250.00"))
 
+    def test_order_page_shows_issue_control_only_with_issue_permission(self):
+        self.create_draft()
+        self.client.force_login(self.user)
+        from django.urls import reverse
+
+        url = reverse("repairs:order_detail", kwargs={
+            "organization_id": self.organization.pk, "branch_id": self.branch.pk,
+            "public_id": self.order.public_id,
+        })
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Issue quotation")
+        self.assertContains(response, "View proposal details")
+        OrganizationRolePermission.objects.filter(role=self.role, permission=self.issue_permission).delete()
+        response = self.client.get(url)
+        self.assertNotContains(response, "Issue quotation")
+
+    def test_lifecycle_view_issues_draft_and_redirects_to_order(self):
+        revision = self.create_draft()
+        self.client.force_login(self.user)
+        from django.urls import reverse
+
+        url = reverse("repairs:quotation_lifecycle", kwargs={
+            "organization_id": self.organization.pk, "branch_id": self.branch.pk,
+            "public_id": self.order.public_id, "quotation_public_id": revision.quotation.public_id,
+            "revision_number": revision.revision_number,
+        })
+        response = self.client.post(url, {"action": "issue"})
+        self.assertEqual(response.status_code, 302)
+        revision.refresh_from_db()
+        self.assertEqual(revision.status, QuotationRevision.Status.ISSUED)
+        self.assertEqual(response["Location"], reverse("repairs:order_detail", kwargs={
+            "organization_id": self.organization.pk, "branch_id": self.branch.pk,
+            "public_id": self.order.public_id,
+        }))
+
+    def test_lifecycle_view_cancels_issued_revision_with_reason(self):
+        revision = self.create_draft()
+        revision = issue_quotation_revision(
+            organization_context=self.organization_context,
+            branch_context=self.branch_context,
+            revision_id=revision.pk,
+        )
+        self.client.force_login(self.user)
+        from django.urls import reverse
+
+        url = reverse("repairs:quotation_lifecycle", kwargs={
+            "organization_id": self.organization.pk, "branch_id": self.branch.pk,
+            "public_id": self.order.public_id, "quotation_public_id": revision.quotation.public_id,
+            "revision_number": revision.revision_number,
+        })
+        response = self.client.post(url, {"action": "cancel", "reason": "Proposal withdrawn by the business."})
+        self.assertEqual(response.status_code, 302)
+        revision.refresh_from_db()
+        self.assertEqual(revision.status, QuotationRevision.Status.CANCELLED)
+        self.assertEqual(revision.cancellation_reason, "Proposal withdrawn by the business.")
+
+    def test_lifecycle_view_prepares_successor_draft(self):
+        revision = self.create_draft()
+        revision = issue_quotation_revision(
+            organization_context=self.organization_context,
+            branch_context=self.branch_context,
+            revision_id=revision.pk,
+        )
+        self.client.force_login(self.user)
+        from django.urls import reverse
+
+        url = reverse("repairs:quotation_lifecycle", kwargs={
+            "organization_id": self.organization.pk, "branch_id": self.branch.pk,
+            "public_id": self.order.public_id, "quotation_public_id": revision.quotation.public_id,
+            "revision_number": revision.revision_number,
+        })
+        response = self.client.post(url, {"action": "revise", "reason": "Updated scope requested."})
+        self.assertEqual(response.status_code, 302)
+        successor = QuotationRevision.objects.get(quotation=revision.quotation, revision_number=2)
+        self.assertEqual(successor.status, QuotationRevision.Status.DRAFT)
+        self.assertEqual(successor.revision_reason, "Updated scope requested.")
+        self.assertIn("/revisions/2/edit/", response["Location"])
+
     def test_quotation_events_appear_in_order_traceability(self):
         self.grant("audit.view")
         self.create_draft()
@@ -304,6 +523,7 @@ class QuotationDraftWorkflowTests(TestCase):
         self.assertEqual(get_response.status_code, 200)
         self.assertEqual(len(get_response.context["formset"].forms), 1)
         self.assertContains(get_response, "Live quotation total")
+        self.assertContains(get_response, "Valid until (optional)")
         self.assertContains(get_response, "quotation-editor.js")
         self.assertContains(get_response, "EGP <span data-grand-total>0.00</span>", html=True)
         response = self.client.post(

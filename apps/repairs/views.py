@@ -8,6 +8,7 @@ from django.core.paginator import Paginator
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.audit.selectors import get_repair_order_audit_events
 from apps.branches.services.access import get_accessible_branches_queryset
@@ -40,16 +41,22 @@ from apps.repairs.models import (
 )
 from apps.repairs.selectors.orders import get_repair_order, get_repair_orders
 from apps.repairs.services import (
+    QUOTATIONS_ISSUE_PERMISSION,
+    QUOTATIONS_LIFECYCLE_PERMISSION,
     QUOTATIONS_MANAGE_PERMISSION,
     TASKS_MANAGE_PERMISSION,
     add_diagnostic_finding,
     add_diagnostic_test,
     add_observation,
+    cancel_quotation_revision,
     cancel_repair_task,
     create_inspection_activity,
     create_quotation_draft,
+    create_quotation_revision,
     create_repair_order_intake,
     create_repair_task,
+    expire_quotation_revision,
+    issue_quotation_revision,
     transition_inspection_activity,
     update_quotation_draft,
 )
@@ -137,13 +144,21 @@ def repair_order_detail(request, organization_id, branch_id, public_id):
             "tasks_manage": has_organization_permission(
                 context=organization_context, permission_code=TASKS_MANAGE_PERMISSION
             ),
+            "quotation_now": timezone.now(),
             "quotation_revisions": QuotationRevision.objects.filter(
                 quotation__repair_order=order,
                 quotation__organization=organization_context.organization,
                 quotation__branch=branch_context.branch,
             )
-            .select_related("quotation", "created_by")
-            .prefetch_related("items__task"),
+            .select_related("quotation", "created_by", "issued_by", "cancelled_by", "expired_by", "superseded_by", "superseded_by_revision")
+            .prefetch_related("items__task")
+            .order_by("quotation__created_at", "quotation_id", "revision_number"),
+            "quotations_issue": has_organization_permission(
+                context=organization_context, permission_code=QUOTATIONS_ISSUE_PERMISSION
+            ),
+            "quotations_lifecycle": has_organization_permission(
+                context=organization_context, permission_code=QUOTATIONS_LIFECYCLE_PERMISSION
+            ),
             "quotations_manage": has_organization_permission(
                 context=organization_context, permission_code=QUOTATIONS_MANAGE_PERMISSION
             ),
@@ -218,7 +233,10 @@ def quotation_draft(
         item_form.fields["task"].queryset = allowed_tasks
     terms_form = QuotationTermsForm(
         request.POST or None,
-        initial={"terms": revision.terms if revision else ""},
+        initial={
+            "terms": revision.terms if revision else "",
+            "valid_until": timezone.localtime(revision.valid_until).strftime("%Y-%m-%dT%H:%M") if revision and revision.valid_until else "",
+        },
         prefix="quotation",
     )
 
@@ -247,6 +265,7 @@ def quotation_draft(
                     repair_order=order,
                     items=items,
                     terms=terms_form.cleaned_data["terms"],
+                    valid_until=terms_form.cleaned_data["valid_until"],
                 )
             else:
                 saved_revision = update_quotation_draft(
@@ -255,6 +274,7 @@ def quotation_draft(
                     revision_id=revision.pk,
                     items=items,
                     terms=terms_form.cleaned_data["terms"],
+                    valid_until=terms_form.cleaned_data["valid_until"],
                 )
         except ValidationError as error:
             messages.error(request, " ".join(error.messages))
@@ -292,6 +312,58 @@ def quotation_draft(
             "editing": revision is not None,
         },
     )
+
+
+@login_required
+def quotation_lifecycle(request, organization_id, branch_id, public_id, quotation_public_id, revision_number):
+    if request.method != "POST":
+        raise Http404
+    organization_context = resolve_organization_context(user=request.user, organization_id=organization_id)
+    branch_context = resolve_branch_context(organization_context=organization_context, branch_id=branch_id)
+    require_organization_permission(context=organization_context, permission_code=REPAIR_INSPECT_PERMISSION)
+    order = get_repair_order(organization=organization_context.organization, branch=branch_context.branch, public_id=public_id)
+    if order is None:
+        raise Http404
+    revision = QuotationRevision.objects.filter(
+        quotation__public_id=quotation_public_id,
+        quotation__repair_order=order,
+        quotation__organization=organization_context.organization,
+        quotation__branch=branch_context.branch,
+        revision_number=revision_number,
+    ).first()
+    if revision is None:
+        raise Http404
+    action = request.POST.get("action", "")
+    try:
+        if action == "issue":
+            issue_quotation_revision(organization_context=organization_context, branch_context=branch_context, revision_id=revision.pk)
+            messages.success(request, f"Quotation revision {revision.revision_number} issued.")
+        elif action == "revise":
+            new_revision = create_quotation_revision(
+                organization_context=organization_context, branch_context=branch_context,
+                source_revision_id=revision.pk, reason=request.POST.get("reason", ""),
+            )
+            messages.success(request, f"Draft revision {new_revision.revision_number} created from revision {revision.revision_number}.")
+            return redirect(reverse("repairs:quotation_edit", kwargs={
+                "organization_id": organization_id, "branch_id": branch_id, "public_id": order.public_id,
+                "quotation_public_id": new_revision.quotation.public_id, "revision_number": new_revision.revision_number,
+            }))
+        elif action == "cancel":
+            cancel_quotation_revision(
+                organization_context=organization_context, branch_context=branch_context,
+                revision_id=revision.pk, reason=request.POST.get("reason", ""),
+            )
+            messages.success(request, f"Quotation revision {revision.revision_number} cancelled.")
+        elif action == "expire":
+            expire_quotation_revision(organization_context=organization_context, branch_context=branch_context, revision_id=revision.pk)
+            messages.success(request, f"Quotation revision {revision.revision_number} marked expired.")
+        else:
+            raise ValidationError("Unsupported quotation action.")
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    return redirect(reverse("repairs:order_detail", kwargs={
+        "organization_id": organization_id, "branch_id": branch_id, "public_id": order.public_id,
+    }))
 
 
 @login_required

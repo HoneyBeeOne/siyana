@@ -246,6 +246,12 @@ QuotationItemEditFormSet = inlineformset_factory(
 
 
 class QuotationTermsForm(forms.Form):
+    valid_until = forms.DateTimeField(
+        required=False,
+        label="Valid until (optional)",
+        input_formats=["%Y-%m-%dT%H:%M"],
+        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+    )
     terms = forms.CharField(
         required=False,
         label="Terms and conditions",

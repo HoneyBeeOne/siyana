@@ -87,6 +87,36 @@ class QuotationRevision(models.Model):
         related_name="created_quotation_revisions",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    issued_at = models.DateTimeField(null=True, blank=True)
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="issued_quotation_revisions",
+    )
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="cancelled_quotation_revisions",
+    )
+    cancellation_reason = models.TextField(blank=True)
+    expired_at = models.DateTimeField(null=True, blank=True)
+    expired_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="expired_quotation_revisions",
+    )
+    superseded_at = models.DateTimeField(null=True, blank=True)
+    superseded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="superseded_quotation_revisions",
+    )
+    superseded_by_revision = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="superseded_revisions",
+    )
+    supersedes_revision = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="successor_revisions",
+    )
+    revision_reason = models.TextField(blank=True)
 
     class Meta:
         ordering = ["revision_number"]
@@ -108,6 +138,8 @@ class QuotationRevision(models.Model):
             raise ValidationError({"currency": "Only EGP is supported in the initial release."})
         if self.revision_number < 1:
             raise ValidationError({"revision_number": "Revision number must be positive."})
+        if self.supersedes_revision_id and self.quotation_id and self.supersedes_revision.quotation_id != self.quotation_id:
+            raise ValidationError({"supersedes_revision": "A successor revision must belong to the same quotation."})
 
     def recalculate_totals(self):
         rows = list(self.items.all())
@@ -120,29 +152,35 @@ class QuotationRevision(models.Model):
         self.save(update_fields=["subtotal", "discount_total", "tax_total", "grand_total"])
 
     def save(self, *args, **kwargs):
-        if self.pk:
-            previous = type(self).objects.get(pk=self.pk)
-            protected_fields = (
-                "quotation_id",
-                "revision_number",
-                "currency",
-                "terms",
-                "valid_until",
-                "subtotal",
-                "discount_total",
-                "tax_total",
-                "grand_total",
-                "created_by_id",
-                "created_at",
-            )
-            if previous.status != self.Status.DRAFT and self.status == self.Status.DRAFT:
-                raise ValidationError("A quotation revision cannot return to draft after leaving that state.")
-            if previous.status != self.Status.DRAFT and any(
-                getattr(previous, field) != getattr(self, field) for field in protected_fields
-            ):
-                raise ValidationError("A non-draft quotation revision is immutable.")
-        self.full_clean()
-        return super().save(*args, **kwargs)
+        allow_transition = getattr(self, "_allow_lifecycle_transition", False)
+        try:
+            if self.pk:
+                previous = type(self).objects.get(pk=self.pk)
+                protected_fields = (
+                    "quotation_id", "revision_number", "currency", "terms", "valid_until",
+                    "subtotal", "discount_total", "tax_total", "grand_total", "created_by_id",
+                    "created_at", "revision_reason", "supersedes_revision_id",
+                )
+                if previous.status != self.status and not allow_transition:
+                    raise ValidationError("Quotation lifecycle changes must use an authorized service.")
+                if previous.status != self.Status.DRAFT and any(
+                    getattr(previous, field) != getattr(self, field) for field in protected_fields
+                ):
+                    raise ValidationError("A non-draft quotation revision is immutable.")
+                lifecycle_fields = (
+                    "issued_at", "issued_by_id", "cancelled_at", "cancelled_by_id",
+                    "cancellation_reason", "expired_at", "expired_by_id", "superseded_at",
+                    "superseded_by_id", "superseded_by_revision_id",
+                )
+                if any(
+                    getattr(previous, field) != getattr(self, field) for field in lifecycle_fields
+                ) and not allow_transition:
+                    raise ValidationError("Quotation lifecycle metadata can only be changed by an authorized service.")
+            self.full_clean()
+            return super().save(*args, **kwargs)
+        finally:
+            if hasattr(self, "_allow_lifecycle_transition"):
+                delattr(self, "_allow_lifecycle_transition")
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Quotation revisions are historical records and cannot be deleted.")

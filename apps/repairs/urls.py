@@ -26,6 +26,11 @@ urlpatterns = [
         name="quotation_edit",
     ),
     path(
+        "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/<uuid:public_id>/quotations/<uuid:quotation_public_id>/revisions/<int:revision_number>/lifecycle/",
+        views.quotation_lifecycle,
+        name="quotation_lifecycle",
+    ),
+    path(
         "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/<uuid:public_id>/tasks/new/",
         views.repair_task_create,
         name="task_create",
