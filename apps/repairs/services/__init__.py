@@ -1,3 +1,12 @@
+from .authorizations import (
+    AUTHORIZATION_RECORD_PERMISSION,
+    AUTHORIZATION_VIEW_PERMISSION,
+    AUTHORIZATION_WITHDRAW_PERMISSION,
+    get_task_authorization,
+    is_task_authorized,
+    record_customer_decision,
+    withdraw_customer_authorization,
+)
 from .inspection import (
     DIAGNOSTICS_MANAGE_PERMISSION,
     add_diagnostic_finding,
@@ -21,6 +30,13 @@ from .quotations import (
 from .tasks import TASKS_MANAGE_PERMISSION, cancel_repair_task, create_repair_task
 
 __all__ = [
+    "AUTHORIZATION_RECORD_PERMISSION",
+    "AUTHORIZATION_WITHDRAW_PERMISSION",
+    "AUTHORIZATION_VIEW_PERMISSION",
+    "get_task_authorization",
+    "is_task_authorized",
+    "record_customer_decision",
+    "withdraw_customer_authorization",
     "DIAGNOSTICS_MANAGE_PERMISSION",
     "INTAKE_PERMISSION",
     "QUOTATIONS_MANAGE_PERMISSION",

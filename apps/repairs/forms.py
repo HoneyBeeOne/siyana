@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Q
 from django.forms import inlineformset_factory
 
 from apps.customers.models import Customer
@@ -187,13 +188,17 @@ class RepairTaskForm(forms.Form):
             organization=organization, branch=branch, repair_order=repair_order
         ).order_by("-started_at")
         self.fields["originating_activity"].queryset = activities
-        self.fields["findings"].queryset = DiagnosticFinding.objects.filter(
-            activity__organization=organization,
-            activity__branch=branch,
-            activity__repair_order=repair_order,
-        ).select_related("activity").order_by("-recorded_at")
-        self.fields["findings"].label_from_instance = (
-            lambda finding: f"{finding.get_classification_display()}: {finding.description[:120]}"
+        self.fields["findings"].queryset = (
+            DiagnosticFinding.objects.filter(
+                activity__organization=organization,
+                activity__branch=branch,
+                activity__repair_order=repair_order,
+            )
+            .select_related("activity")
+            .order_by("-recorded_at")
+        )
+        self.fields["findings"].label_from_instance = lambda finding: (
+            f"{finding.get_classification_display()}: {finding.description[:120]}"
         )
         self.fields["originating_activity"].empty_label = "No specific inspection activity"
 
@@ -257,3 +262,44 @@ class QuotationTermsForm(forms.Form):
         label="Terms and conditions",
         widget=forms.Textarea(attrs={"rows": 3}),
     )
+
+
+class CustomerDecisionForm(forms.Form):
+    quotation_revision = forms.ModelChoiceField(
+        queryset=QuotationRevision.objects.none(),
+        label="Issued quotation revision",
+        help_text="The customer's decision applies to this exact revision and its quoted scope for this task.",
+    )
+    outcome = forms.ChoiceField(
+        choices=(("approved", "Customer approved"), ("rejected", "Customer rejected")),
+        label="Customer decision",
+    )
+    decision_maker_name = forms.CharField(max_length=180, label="Customer or representative name")
+    decision_maker_relationship = forms.CharField(
+        max_length=120,
+        required=False,
+        label="Relationship to customer",
+        help_text="Complete this when the decision was communicated by a representative.",
+    )
+    notes = forms.CharField(
+        required=False,
+        label="Notes",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+    def __init__(self, *args, task, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.utils import timezone
+
+        self.fields["quotation_revision"].queryset = (
+            QuotationRevision.objects.filter(
+                quotation__repair_order=task.repair_order,
+                quotation__organization=task.organization,
+                quotation__branch=task.branch,
+                status=QuotationRevision.Status.ISSUED,
+                items__task=task,
+            )
+            .filter(Q(valid_until__isnull=True) | Q(valid_until__gt=timezone.now()))
+            .distinct()
+            .order_by("-revision_number", "-pk")
+        )

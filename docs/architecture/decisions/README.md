@@ -45,3 +45,4 @@ Decisions should be documented and reviewed rather than silently changed.
 | [ADR-028](ADR-028-inspection-and-diagnostics-records.md) | Inspection and Diagnostics Records | Accepted |
 | [ADR-029](ADR-029-repair-task-model-and-lifecycle.md) | Repair Task Model and Lifecycle | Accepted |
 | [ADR-030](ADR-030-quotation-revisions-and-task-level-customer-authorization.md) | Quotation Revisions and Task-Level Customer Authorization | Accepted |
+| [ADR-031](ADR-031-customer-decisions-and-task-level-repair-authorization.md) | Customer Decisions and Task-Level Repair Authorization | Accepted |

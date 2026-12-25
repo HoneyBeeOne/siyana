@@ -2,15 +2,95 @@
 {% load static %}
 {% block title %}{{ task.title }} · Siyana{% endblock %}
 {% block breadcrumb %}<a href="{% url 'repairs:order_list' organization_id=organization.pk branch_id=branch.pk %}">Repair orders</a><span class="crumb-divider">/</span><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">Order details</a><span class="crumb-divider">/</span>Repair task{% endblock %}
-{% block extra_scripts %}<link rel="stylesheet" href="{% static 'css/orders.css' %}">{% endblock %}
+{% block extra_scripts %}<link rel="stylesheet" href="{% static 'css/orders.css' %}"><script src="{% static 'js/task-authorization.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="detail-back"><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">← Back to repair order</a></div>
 <div class="page-heading detail-page-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span>REPAIR TASK</div><h1>{{ task.title }}</h1><p class="page-description">{{ task.get_task_type_display }} · Created {{ task.created_at|date:"d F Y · H:i" }}</p></div><span class="inspection-status status-{{ task.status }}">{{ task.get_status_display }}</span></div>
 <section class="detail-card task-detail-card">
-    <div class="task-boundary-note"><strong>Proposed work only</strong><p>This task has not been quoted or authorized. Its existence does not permit repair work to begin.</p></div>
+    {% if can_view_authorizations %}
+    <div class="task-boundary-note">
+        {% if task_authorization_state == "authorized" %}
+        <strong>Customer authorized</strong>
+        <p>The customer approved this task under quotation revision {{ effective_task_authorization.quotation_revision.revision_number }}. This approval covers the quoted scope only; repair work has not started.</p>
+        {% elif task_authorization_state == "declined" %}
+        <strong>Customer decision: declined</strong>
+        <p>The latest decision for the current issued quotation revision is a rejection. Do not begin this task unless a new customer approval is recorded.</p>
+        {% elif task_authorization_state == "awaiting_decision" %}
+        <strong>Quotation issued — awaiting customer decision</strong>
+        <p>This task has been included in a current quotation, but no effective customer approval has been recorded. Repair work must not begin.</p>
+        {% else %}
+        <strong>Proposed work only</strong>
+        <p>There is no currently valid issued quotation for this task. Its existence does not permit repair work to begin.</p>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="task-boundary-note"><strong>Task scope and authorization</strong><p>Review the quotation and customer authorization records before any repair work begins.</p></div>
+    {% endif %}
     <dl class="detail-grid"><div><dt>Task reference</dt><dd>{{ task.public_id }}</dd></div><div><dt>Created by</dt><dd>{{ task.created_by.get_full_name|default:task.created_by.username }}</dd></div><div><dt>Task category</dt><dd>{{ task.get_task_type_display }}</dd></div><div><dt>Current stage</dt><dd>{{ task.get_status_display }}</dd></div></dl>
     <div class="inspection-body"><h3>Intended work and scope</h3><p>{{ task.description }}</p></div>
 </section>
+{% if can_record_decision or can_view_authorizations %}
+<section class="detail-card authorization-card" id="customer-authorization-section">
+    <div class="detail-card-heading"><div><span class="detail-kicker">CUSTOMER DECISION &amp; SCOPE CONTROL</span><h2>Customer authorization</h2></div></div>
+    <div class="authorization-intro"><p>Customer approval applies only to this task's quoted items in the exact quotation revision selected. It does not start repair work.</p></div>
+    {% if can_record_decision and has_actionable_quotation %}
+    <form class="authorization-form" data-dynamic-authorization-form method="post" action="{% url 'repairs:customer_decision_create' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id task_public_id=task.public_id %}">
+        {% csrf_token %}
+        <h3>Record a customer decision</h3>
+        <div class="authorization-form-grid">
+            <div class="task-form-field"><label for="id_quotation_revision">{{ decision_form.quotation_revision.label }}</label>{{ decision_form.quotation_revision }}<small>{{ decision_form.quotation_revision.help_text }}</small></div>
+            <div class="task-form-field"><label for="id_outcome">{{ decision_form.outcome.label }}</label>{{ decision_form.outcome }}</div>
+            <div class="task-form-field"><label for="id_decision_maker_name">{{ decision_form.decision_maker_name.label }}</label>{{ decision_form.decision_maker_name }}</div>
+            <div class="task-form-field"><label for="id_decision_maker_relationship">{{ decision_form.decision_maker_relationship.label }}</label>{{ decision_form.decision_maker_relationship }}<small>{{ decision_form.decision_maker_relationship.help_text }}</small></div>
+            <div class="task-form-field authorization-notes"><label for="id_notes">{{ decision_form.notes.label }}</label>{{ decision_form.notes }}</div>
+        </div>
+        <div class="form-actions authorization-submit-row">
+            <button class="button button-primary" type="submit">Record customer decision</button>
+            {% if messages %}
+            <div class="task-feedback" aria-live="polite" data-authorization-feedback>
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }}" role="{% if 'error' in message.tags %}alert{% else %}status{% endif %}">
+                    <span class="alert-icon" aria-hidden="true">{% if 'error' in message.tags %}!{% elif 'success' in message.tags %}✓{% else %}i{% endif %}</span>
+                    <span>{{ message }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </form>
+    {% elif can_record_decision %}
+    <p class="history-empty authorization-empty">There are no issued, unexpired quotation revisions for this task. Issue a quotation before recording a decision.</p>
+    {% endif %}
+    {% if can_view_authorizations %}
+    <div class="authorization-history">
+        <h3>Decision history</h3>
+        {% for decision in authorization_decisions %}
+        <article class="authorization-entry">
+            <div class="authorization-entry-heading">
+                <strong>{{ decision.get_outcome_display }}</strong>
+                <span class="authorization-state {% if decision.is_effective %}authorization-effective{% elif decision.withdrawal %}authorization-withdrawn{% else %}authorization-historical{% endif %}">
+                    {% if decision.is_effective %}Effective approval{% elif decision.withdrawal %}Withdrawn{% elif decision.is_latest_for_revision %}Not currently effective{% else %}Superseded decision{% endif %}
+                </span>
+            </div>
+            <p><strong>Quotation:</strong> {{ decision.quotation.public_id }} · Revision {{ decision.quotation_revision.revision_number }}</p>
+            <p><strong>Decision maker:</strong> {{ decision.decision_maker_name }}{% if decision.decision_maker_relationship %} ({{ decision.decision_maker_relationship }}){% endif %}</p>
+            <p><strong>Recorded by:</strong> {{ decision.recorded_by.get_full_name|default:decision.recorded_by.username }} · {{ decision.recorded_at|date:"d F Y · H:i" }}</p>
+            {% if decision.notes %}<p><strong>Notes:</strong> {{ decision.notes }}</p>{% endif %}
+            {% if decision.withdrawal %}
+            <div class="authorization-withdrawal-note"><strong>Approval withdrawn</strong><p>At {{ decision.withdrawal.withdrawn_at|date:"d F Y · H:i" }} by {{ decision.withdrawal.recorded_by.get_full_name|default:decision.withdrawal.recorded_by.username }}. Customer/representative: {{ decision.withdrawal.decision_maker_name }}.</p><p>{{ decision.withdrawal.reason }}</p></div>
+            {% elif can_withdraw_authorization and decision.is_effective %}
+            <form class="authorization-withdraw-form" data-dynamic-authorization-form method="post" action="{% url 'repairs:customer_authorization_withdraw' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id task_public_id=task.public_id decision_id=decision.pk %}">
+                {% csrf_token %}<h4>Withdraw this approval</h4>
+                <div class="authorization-form-grid"><div class="task-form-field"><label>Customer or representative name</label><input type="text" name="decision_maker_name" maxlength="180" required></div><div class="task-form-field"><label>Relationship to customer</label><input type="text" name="decision_maker_relationship" maxlength="120"></div><div class="task-form-field authorization-notes"><label>Reason</label><textarea name="reason" rows="2" required></textarea></div></div>
+                <button class="button button-secondary" type="submit">Record withdrawal</button>
+            </form>
+            {% endif %}
+        </article>
+        {% empty %}<p class="history-empty">No customer decisions have been recorded for this task.</p>{% endfor %}
+    </div>
+    {% endif %}
+</section>
+{% endif %}
 <section class="detail-card">
     <div class="detail-card-heading"><div><span class="detail-kicker">TECHNICAL TRACEABILITY</span><h2>Related inspection records</h2></div></div>
     {% if task.originating_activity %}<div class="inspection-record"><strong>Originating activity</strong><p><a href="{% url 'repairs:inspection_activity_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id activity_id=task.originating_activity.pk %}">{{ task.originating_activity.title }}</a></p></div>{% endif %}

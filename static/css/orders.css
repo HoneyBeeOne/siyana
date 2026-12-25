@@ -290,3 +290,41 @@
     .quotation-list-item .quotation-lifecycle-form { align-items: stretch; flex-direction: column; }
     .quotation-list-item .quotation-lifecycle-form label { flex-basis: auto; }
 }
+
+/* Customer decision and authorization history */
+.authorization-intro{padding:0 22px 15px;color:#536477;font-size:14px;line-height:1.65}
+.authorization-intro p{margin:0}
+.authorization-form,.authorization-history{margin:0 22px 22px;padding:20px;border:1px solid #e0e8e5;border-radius:11px;background:#fbfdfc}
+.authorization-form h3,.authorization-history h3{margin:0 0 17px;color:#263d50;font-size:17px}
+.authorization-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.authorization-form .task-form-field,.authorization-withdraw-form .task-form-field{margin-bottom:14px}
+.authorization-form .task-form-field small{display:block;margin-top:6px;color:#718092;font-size:12px;line-height:1.5}
+.authorization-form .task-form-field input,.authorization-form .task-form-field select,.authorization-form .task-form-field textarea,.authorization-withdraw-form input,.authorization-withdraw-form textarea{width:100%;min-height:46px;padding:11px 13px;border:1px solid #d6ded9;border-radius:8px;font:inherit;font-size:14px;background:#fff}
+.authorization-notes{grid-column:1/-1}
+.authorization-history{background:#fff}
+.authorization-entry{padding:17px 0;border-top:1px solid #e9eeec}
+.authorization-entry:first-of-type{border-top:0}
+.authorization-entry-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
+.authorization-entry-heading>strong{font-size:15px;color:#31485a}
+.authorization-entry p{margin:5px 0;color:#536477;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.authorization-state{padding:5px 9px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap}
+.authorization-effective{background:#e5f4e9;color:#287044}
+.authorization-withdrawn{background:#fff0e9;color:#9b4d2e}
+.authorization-historical{background:#edf1f4;color:#596b7c}
+.authorization-withdrawal-note{margin-top:12px;padding:13px 15px;border-left:3px solid #c27b55;border-radius:6px;background:#fff8f4}
+.authorization-withdrawal-note strong{font-size:13px;color:#8b4b2e}
+.authorization-withdraw-form{margin-top:15px;padding:16px;border:1px solid #f0dfd5;border-radius:9px;background:#fffaf7}
+.authorization-withdraw-form h4{margin:0 0 13px;font-size:14px;color:#71452f}
+.authorization-empty{padding:0 22px 20px}
+@media(max-width:760px){.authorization-form,.authorization-history{margin-right:12px;margin-left:12px;padding:15px}.authorization-form-grid{grid-template-columns:1fr}.authorization-notes{grid-column:auto}.authorization-entry-heading{align-items:flex-start;flex-direction:column}.authorization-intro{padding-right:14px;padding-left:14px}}
+
+/* Inline customer-authorization feedback: quiet, compact, and aligned with the form */
+.authorization-submit-row{justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:12px;margin-top:4px}
+.authorization-submit-row .button{flex:0 0 auto}
+.authorization-submit-row .task-feedback{flex:1 1 280px;min-width:220px;margin:0}
+.authorization-submit-row .task-feedback .alert{display:flex;align-items:center;gap:10px;min-height:43px;margin:0;padding:9px 13px;border:1px solid #dce9e7;border-left:3px solid #7daea5;border-radius:8px;background:#f5faf9;color:#45645f;font-size:13px;font-weight:600;line-height:1.45;box-shadow:none}
+.authorization-submit-row .task-feedback .alert-success{border-color:#dce9e7;border-left-color:#4b9b7b;background:#f3f9f6;color:#3d6857}
+.authorization-submit-row .task-feedback .alert-error{border-color:#eadfe0;border-left-color:#bd777d;background:#fbf6f6;color:#87575b}
+.authorization-submit-row .task-feedback .alert-icon{width:23px;height:23px;flex:0 0 23px;display:grid;place-items:center;border-radius:50%;background:#e5f0ed;color:#39766a;font-size:13px;font-weight:800}
+.authorization-submit-row .task-feedback .alert-error .alert-icon{background:#f2e8e8;color:#a05e64}
+@media(max-width:760px){.authorization-submit-row{align-items:stretch;flex-direction:column}.authorization-submit-row .button{width:100%}.authorization-submit-row .task-feedback{width:100%;min-width:0;flex-basis:auto}}
