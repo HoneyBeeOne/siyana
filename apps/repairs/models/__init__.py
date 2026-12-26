@@ -6,6 +6,7 @@ from .execution import (
 )
 from .inspection import DiagnosticFinding, DiagnosticTest, InspectionActivity, InspectionObservation
 from .quotation import Quotation, QuotationItem, QuotationRevision
+from .quality_control import QualityControlAssessment, QualityControlCheck
 from .repair_order import RepairOrder
 from .task import RepairTask
 
@@ -19,6 +20,8 @@ __all__ = [
     "Quotation",
     "QuotationItem",
     "QuotationRevision",
+    "QualityControlAssessment",
+    "QualityControlCheck",
     "RepairExecutionActivity",
     "RepairExecutionParticipant",
     "RepairExecutionScopeItem",

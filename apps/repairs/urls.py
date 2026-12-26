@@ -41,6 +41,11 @@ urlpatterns = [
         name="task_detail",
     ),
     path(
+        "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/<uuid:public_id>/tasks/<uuid:task_public_id>/quality-control/",
+        views.quality_control_action,
+        name="quality_control_action",
+    ),
+    path(
         "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/<uuid:public_id>/tasks/<uuid:task_public_id>/execution/new/",
         views.execution_activity_create,
         name="execution_activity_create",

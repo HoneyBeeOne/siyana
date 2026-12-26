@@ -182,6 +182,79 @@
     </div>
 </section>
 {% endif %}
+{% if active_tab == "quality-control" %}
+{% if can_view_quality_control %}
+<section class="detail-card quality-control-card" id="quality-control-section">
+    <div class="detail-card-heading">
+        <div><span class="detail-kicker">INDEPENDENT REPAIR VERIFICATION</span><h2>Quality control</h2></div>
+        <span class="inspection-status status-{{ task.status }}">{{ task.get_status_display }}</span>
+    </div>
+    <div class="quality-control-intro">
+        <p>Quality control independently evaluates completed repair work. An execution activity being completed does not mean the repair has passed quality control.</p>
+        <div class="quality-control-flow"><span>Repair execution</span><b>→</b><strong>Quality control</strong><b>→</b><span>Ready for handover</span></div>
+    </div>
+    {% if quality_control_assessment_form %}
+    <form class="quality-control-create-form" method="post" action="{% url 'repairs:quality_control_action' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id task_public_id=task.public_id %}">
+        {% csrf_token %}<input type="hidden" name="action" value="create_assessment">
+        {{ quality_control_assessment_form.reassessment_of_id }}
+        <h3>{% if quality_control_assessment_form.initial.reassessment_of_id %}Create reassessment{% else %}Start a quality-control assessment{% endif %}</h3>
+        <div class="quality-control-form-grid">
+            <div class="task-form-field"><label for="{{ quality_control_assessment_form.title.id_for_label }}">{{ quality_control_assessment_form.title.label }}</label>{{ quality_control_assessment_form.title }}</div>
+            <div class="task-form-field"><label for="{{ quality_control_assessment_form.notes.id_for_label }}">{{ quality_control_assessment_form.notes.label }}</label>{{ quality_control_assessment_form.notes }}</div>
+            <div class="task-form-field quality-control-check-definitions"><label for="{{ quality_control_assessment_form.check_definitions.id_for_label }}">{{ quality_control_assessment_form.check_definitions.label }}</label>{{ quality_control_assessment_form.check_definitions }}<small>{{ quality_control_assessment_form.check_definitions.help_text }}</small></div>
+        </div>
+        <div class="form-actions"><button class="button button-primary" type="submit">Create assessment</button></div>
+    </form>
+    {% elif not quality_control_assessments %}
+    <div class="quality-control-prerequisite"><strong>Quality control is not available yet</strong><p>At least one repair execution activity must be completed before an assessment can be created. The task must also be in a valid workflow state.</p></div>
+    {% endif %}
+    <div class="quality-control-history">
+        <h3>Assessment history</h3>
+        {% for assessment in quality_control_assessments %}
+        <article class="quality-control-assessment" id="quality-control-assessment-{{ assessment.pk }}">
+            <header class="quality-control-assessment-heading">
+                <div><span class="detail-kicker">ASSESSMENT #{{ assessment.pk }}{% if assessment.reassessment_of %} · REASSESSMENT OF #{{ assessment.reassessment_of_id }}{% endif %}</span><h4>{{ assessment.title }}</h4></div>
+                <span class="qc-decision qc-decision-{{ assessment.decision }}">{{ assessment.get_decision_display }}</span>
+            </header>
+            <div class="quality-control-meta"><span><strong>Reviewer:</strong> {{ assessment.reviewer.get_full_name|default:assessment.reviewer.username }}</span><span><strong>Created:</strong> {{ assessment.created_at|date:"d F Y · H:i" }}</span>{% if assessment.completed_at %}<span><strong>Completed:</strong> {{ assessment.completed_at|date:"d F Y · H:i" }}</span>{% endif %}</div>
+            <div class="quality-control-execution-links"><strong>Execution records evaluated</strong>{% for activity in assessment.execution_activities.all %}<span>{{ activity.title }} · {{ activity.get_status_display }}</span>{% empty %}<span>No execution records linked.</span>{% endfor %}</div>
+            {% if assessment.notes %}<p class="quality-control-assessment-notes">{{ assessment.notes }}</p>{% endif %}
+            <div class="quality-control-check-list">
+                {% for check in assessment.checks.all %}
+                <section class="quality-control-check">
+                    <div class="quality-control-check-heading"><div><strong>{{ forloop.counter }}. {{ check.title }}</strong>{% if check.is_required %}<span class="qc-required-label">Required</span>{% else %}<span class="qc-optional-label">Optional</span>{% endif %}</div><span class="qc-result qc-result-{{ check.result }}">{{ check.get_result_display }}</span></div>
+                    {% if check.description %}<p>{{ check.description }}</p>{% endif %}
+                    {% if check.expected_result %}<p><strong>Expected:</strong> {{ check.expected_result }}</p>{% endif %}
+                    {% if check.actual_result %}<p><strong>Observed:</strong> {{ check.actual_result }}</p>{% endif %}
+                    {% if check.notes %}<p><strong>Notes:</strong> {{ check.notes }}</p>{% endif %}
+                    {% if check.recorded_by %}<small>Recorded by {{ check.recorded_by.get_full_name|default:check.recorded_by.username }}{% if check.recorded_at %} · {{ check.recorded_at|date:"d F Y · H:i" }}{% endif %}</small>{% endif %}
+                    {% if check.result_form %}
+                    <form class="quality-control-result-form" method="post" action="{% url 'repairs:quality_control_action' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id task_public_id=task.public_id %}">
+                        {% csrf_token %}<input type="hidden" name="action" value="record_check"><input type="hidden" name="check_id" value="{{ check.pk }}">
+                        <div class="quality-control-result-fields"><div class="task-form-field"><label>Result</label>{{ check.result_form.result }}</div><div class="task-form-field"><label>Observed result</label>{{ check.result_form.actual_result }}</div><div class="task-form-field"><label>Notes / explanation</label>{{ check.result_form.notes }}</div></div>
+                        <button class="button button-secondary" type="submit">Record check result</button>
+                    </form>
+                    {% endif %}
+                </section>
+                {% empty %}<p class="history-empty">This assessment has no checks.</p>{% endfor %}
+            </div>
+            {% if assessment.decision == "pending" and can_decide_quality_control %}
+            <form class="quality-control-complete-form" method="post" action="{% url 'repairs:quality_control_action' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id task_public_id=task.public_id %}">
+                {% csrf_token %}<input type="hidden" name="action" value="complete_assessment"><input type="hidden" name="assessment_id" value="{{ assessment.pk }}">
+                <div><strong>Finalize this assessment</strong><small>The system will determine acceptance, rejection, or blocked status from the recorded required checks.</small></div>
+                <button class="button button-primary" type="submit">Complete assessment</button>
+            </form>
+            {% elif assessment.decision != "pending" and can_manage_quality_control and assessment.decision != "accepted" %}
+            <div class="quality-control-reassessment-link"><span>Corrective work can be verified in a new assessment.</span><a class="button button-secondary" href="?tab=quality-control&amp;reassess={{ assessment.pk }}#quality-control-section">Create reassessment</a></div>
+            {% endif %}
+        </article>
+        {% empty %}<p class="history-empty">No quality-control assessments have been created for this task.</p>{% endfor %}
+    </div>
+</section>
+{% else %}
+<section class="detail-card"><div class="detail-card-heading"><h2>Quality control</h2></div><p class="history-empty">You do not have permission to view quality-control records for this task.</p></section>
+{% endif %}
+{% endif %}
 {% if active_tab == "planning" %}
 <section class="detail-card">
     <div class="detail-card-heading"><div><span class="detail-kicker">TECHNICAL TRACEABILITY</span><h2>Related inspection records</h2></div></div>

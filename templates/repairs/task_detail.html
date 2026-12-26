@@ -2,13 +2,14 @@
 {% load static %}
 {% block title %}{{ task.title }} · Siyana{% endblock %}
 {% block breadcrumb %}<a href="{% url 'repairs:order_list' organization_id=organization.pk branch_id=branch.pk %}">Repair orders</a><span class="crumb-divider">/</span><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">Order details</a><span class="crumb-divider">/</span>Repair task{% endblock %}
-{% block extra_scripts %}<link rel="stylesheet" href="{% static 'css/orders.css' %}"><script src="{% static 'js/task-authorization.js' %}" defer></script><script src="{% static 'js/task-workflow-tabs.js' %}" defer></script><script src="{% static 'js/execution-start-dialogs.js' %}" defer></script><script src="{% static 'js/task-status-notifications.js' %}" defer></script>{% endblock %}
+{% block extra_scripts %}<link rel="stylesheet" href="{% static 'css/orders.css' %}"><script src="{% static 'js/task-authorization.js' %}" defer></script><script src="{% static 'js/task-workflow-tabs.js' %}" defer></script><script src="{% static 'js/quality-control-results.js' %}" defer></script><script src="{% static 'js/execution-start-dialogs.js' %}" defer></script><script src="{% static 'js/task-status-notifications.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="detail-back"><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">← Back to repair order</a></div>
 <div class="page-heading detail-page-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span>REPAIR TASK</div><h1>{{ task.title }}</h1><p class="page-description">{{ task.get_task_type_display }} · Created {{ task.created_at|date:"d F Y · H:i" }}</p></div><span class="inspection-status status-{{ task.status }}">{{ task.get_status_display }}</span></div>
 <nav class="task-workflow-tabs" aria-label="Repair task workflow" data-task-workflow-tabs>
     <a href="?tab=planning" class="{% if active_tab == 'planning' %}is-active{% endif %}" {% if active_tab == 'planning' %}aria-current="page"{% endif %}>Planning</a>
     <a href="?tab=execution" class="{% if active_tab == 'execution' %}is-active{% endif %}" {% if active_tab == 'execution' %}aria-current="page"{% endif %}>Execution</a>
+    {% if can_view_quality_control %}{% if quality_control_ready %}<a href="?tab=quality-control" class="{% if active_tab == 'quality-control' %}is-active{% endif %}" {% if active_tab == 'quality-control' %}aria-current="page"{% endif %}>Quality Control</a>{% else %}<button class="task-workflow-tab-disabled" type="button" disabled aria-disabled="true" title="Resolve all planned and in-progress execution activities first">Quality Control <span class="task-tab-lock-hint">Complete execution first</span></button>{% endif %}{% endif %}
 </nav>
 <section class="detail-card task-detail-card">
     {% if can_view_authorizations %}

@@ -27,6 +27,16 @@ from .inspection import (
     transition_inspection_activity,
 )
 from .intake import INTAKE_PERMISSION, create_repair_order_intake
+from .quality_control import (
+    QUALITY_CONTROL_DECIDE_PERMISSION,
+    QUALITY_CONTROL_MANAGE_PERMISSION,
+    QUALITY_CONTROL_RESULT_PERMISSION,
+    QUALITY_CONTROL_VIEW_PERMISSION,
+    complete_quality_control_assessment,
+    create_quality_control_assessment,
+    is_quality_control_ready,
+    record_quality_control_check_result,
+)
 from .quotations import (
     QUOTATIONS_ISSUE_PERMISSION,
     QUOTATIONS_LIFECYCLE_PERMISSION,
@@ -41,6 +51,14 @@ from .quotations import (
 from .tasks import TASKS_MANAGE_PERMISSION, cancel_repair_task, create_repair_task
 
 __all__ = [
+    "QUALITY_CONTROL_VIEW_PERMISSION",
+    "QUALITY_CONTROL_MANAGE_PERMISSION",
+    "QUALITY_CONTROL_RESULT_PERMISSION",
+    "QUALITY_CONTROL_DECIDE_PERMISSION",
+    "create_quality_control_assessment",
+    "is_quality_control_ready",
+    "record_quality_control_check_result",
+    "complete_quality_control_assessment",
     "AUTHORIZATION_RECORD_PERMISSION",
     "AUTHORIZATION_WITHDRAW_PERMISSION",
     "AUTHORIZATION_VIEW_PERMISSION",

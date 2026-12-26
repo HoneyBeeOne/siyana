@@ -32,6 +32,8 @@ from apps.repairs.forms import (
     ExecutionStartForm,
     InspectionActivityForm,
     ObservationForm,
+    QualityControlAssessmentForm,
+    QualityControlCheckResultForm,
     QuotationItemEditFormSet,
     QuotationItemFormSet,
     QuotationTermsForm,
@@ -43,6 +45,8 @@ from apps.repairs.models import (
     QuotationItem,
     QuotationRevision,
     RepairExecutionActivity,
+    QualityControlAssessment,
+    QualityControlCheck,
     RepairOrder,
     RepairTask,
 )
@@ -80,6 +84,14 @@ from apps.repairs.services import (
     transition_inspection_activity,
     update_quotation_draft,
     withdraw_customer_authorization,
+    QUALITY_CONTROL_VIEW_PERMISSION,
+    QUALITY_CONTROL_MANAGE_PERMISSION,
+    QUALITY_CONTROL_RESULT_PERMISSION,
+    QUALITY_CONTROL_DECIDE_PERMISSION,
+    create_quality_control_assessment,
+    is_quality_control_ready,
+    record_quality_control_check_result,
+    complete_quality_control_assessment,
 )
 
 REPAIR_INSPECT_PERMISSION = "repairs.inspect"
@@ -720,9 +732,69 @@ def repair_task_detail(request, organization_id, branch_id, public_id, task_publ
         if can_manage_execution and task_can_receive_execution
         else None
     )
+    can_view_quality_control = has_organization_permission(
+        context=organization_context, permission_code=QUALITY_CONTROL_VIEW_PERMISSION
+    )
+    can_manage_quality_control = has_organization_permission(
+        context=organization_context, permission_code=QUALITY_CONTROL_MANAGE_PERMISSION
+    )
+    can_record_quality_control_results = has_organization_permission(
+        context=organization_context, permission_code=QUALITY_CONTROL_RESULT_PERMISSION
+    )
+    can_decide_quality_control = has_organization_permission(
+        context=organization_context, permission_code=QUALITY_CONTROL_DECIDE_PERMISSION
+    )
+    quality_control_ready = is_quality_control_ready(task)
+    quality_control_assessments = []
+    quality_control_assessment_form = None
+    if can_view_quality_control:
+        quality_control_assessments = list(
+            QualityControlAssessment.objects.filter(
+                task=task, organization=organization_context.organization,
+                branch=branch_context.branch,
+            ).select_related("reviewer", "created_by", "reassessment_of")
+            .prefetch_related("checks__recorded_by", "execution_activities")
+            .order_by("-created_at", "-pk")
+        )
+        if can_manage_quality_control and task.status in {
+            RepairTask.Status.IN_PROGRESS,
+            RepairTask.Status.AWAITING_QUALITY_CONTROL,
+            RepairTask.Status.QUALITY_CONTROL_FAILED,
+        } and not any(
+            item.decision == QualityControlAssessment.Decision.PENDING
+            for item in quality_control_assessments
+        ):
+            initial = {}
+            reassessment_id = request.GET.get("reassess")
+            if reassessment_id:
+                previous = next((item for item in quality_control_assessments if str(item.pk) == reassessment_id), None)
+                if previous and previous.decision in {
+                    QualityControlAssessment.Decision.REJECTED,
+                    QualityControlAssessment.Decision.BLOCKED,
+                }:
+                    initial = {
+                        "title": f"Reassessment: {previous.title}",
+                        "notes": f"Follow-up assessment of QC assessment #{previous.pk}.",
+                        "reassessment_of_id": previous.pk,
+                        "check_definitions": "\n".join(
+                            f"{check.title} | {check.expected_result}" for check in previous.checks.all()
+                        ),
+                    }
+            quality_control_assessment_form = QualityControlAssessmentForm(initial=initial)
+        for assessment in quality_control_assessments:
+            for check in assessment.checks.all():
+                check.result_form = (
+                    QualityControlCheckResultForm()
+                    if can_record_quality_control_results
+                    and assessment.decision == QualityControlAssessment.Decision.PENDING
+                    and check.result == QualityControlCheck.Result.PENDING
+                    else None
+                )
     active_tab = request.GET.get("tab", "planning")
-    if active_tab not in {"planning", "execution"}:
+    if active_tab not in {"planning", "execution", "quality-control"}:
         active_tab = "planning"
+    if active_tab == "quality-control" and not quality_control_ready:
+        active_tab = "execution" if can_view_execution else "planning"
 
     context = {
             "active_tab": active_tab,
@@ -749,6 +821,13 @@ def repair_task_detail(request, organization_id, branch_id, public_id, task_publ
             "can_record_execution_result": can_record_execution_result,
             "execution_activities": execution_activities,
             "execution_activity_form": execution_activity_form,
+            "can_view_quality_control": can_view_quality_control,
+            "quality_control_ready": quality_control_ready,
+            "can_manage_quality_control": can_manage_quality_control,
+            "can_record_quality_control_results": can_record_quality_control_results,
+            "can_decide_quality_control": can_decide_quality_control,
+            "quality_control_assessments": quality_control_assessments,
+            "quality_control_assessment_form": quality_control_assessment_form,
     }
     template_name = (
         "repairs/partials/task_tab_panel.html"
@@ -756,6 +835,69 @@ def repair_task_detail(request, organization_id, branch_id, public_id, task_publ
         else "repairs/task_detail.html"
     )
     return render(request, template_name, context)
+
+
+@login_required
+def quality_control_action(request, organization_id, branch_id, public_id, task_public_id):
+    if request.method != "POST":
+        raise Http404
+    organization_context = resolve_organization_context(user=request.user, organization_id=organization_id)
+    branch_context = resolve_branch_context(organization_context=organization_context, branch_id=branch_id)
+    require_organization_permission(context=organization_context, permission_code=REPAIR_INSPECT_PERMISSION)
+    order = get_repair_order(organization=organization_context.organization, branch=branch_context.branch, public_id=public_id)
+    if order is None:
+        raise Http404
+    task = RepairTask.objects.filter(
+        public_id=task_public_id, repair_order=order,
+        organization=organization_context.organization, branch=branch_context.branch,
+    ).first()
+    if task is None:
+        raise Http404
+    action = request.POST.get("action")
+    try:
+        if action == "create_assessment":
+            form = QualityControlAssessmentForm(request.POST)
+            if not form.is_valid():
+                raise ValidationError("Please correct the assessment details and check list.")
+            data = form.cleaned_data
+            create_quality_control_assessment(
+                organization_context=organization_context, branch_context=branch_context,
+                task_id=task.pk, reviewer=request.user, title=data["title"], notes=data["notes"],
+                checks=data["check_definitions"], reassessment_of_id=data.get("reassessment_of_id"),
+            )
+            messages.success(request, "Quality-control assessment created.")
+        elif action == "record_check":
+            check = QualityControlCheck.objects.filter(
+                pk=request.POST.get("check_id"), assessment__task=task,
+                assessment__organization=organization_context.organization,
+                assessment__branch=branch_context.branch,
+            ).first()
+            if check is None:
+                raise PermissionDenied
+            form = QualityControlCheckResultForm(request.POST)
+            if not form.is_valid():
+                raise ValidationError("Please provide a valid check result and any required explanation.")
+            record_quality_control_check_result(
+                organization_context=organization_context, branch_context=branch_context,
+                check_id=check.pk, **form.cleaned_data,
+            )
+            messages.success(request, "Quality-control check result recorded.")
+        elif action == "complete_assessment":
+            complete_quality_control_assessment(
+                organization_context=organization_context, branch_context=branch_context,
+                assessment_id=request.POST.get("assessment_id"),
+            )
+            messages.success(request, "Quality-control assessment completed and task status updated.")
+        else:
+            raise Http404
+    except ValidationError as error:
+        messages.error(request, "; ".join(error.messages))
+    return redirect(
+        reverse("repairs:task_detail", kwargs={
+            "organization_id": organization_id, "branch_id": branch_id,
+            "public_id": order.public_id, "task_public_id": task.public_id,
+        }) + "?tab=quality-control"
+    )
 
 
 @login_required

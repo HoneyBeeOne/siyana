@@ -12,6 +12,7 @@ from apps.repairs.models import (
     InspectionActivity,
     QuotationItem,
     QuotationRevision,
+    QualityControlCheck,
     RepairExecutionActivity,
     RepairTask,
 )
@@ -306,6 +307,60 @@ class CustomerDecisionForm(forms.Form):
             .order_by("-revision_number", "-pk")
         )
 
+
+
+class QualityControlAssessmentForm(forms.Form):
+    title = forms.CharField(max_length=180, label="Assessment title")
+    notes = forms.CharField(
+        required=False, label="Assessment notes", widget=forms.Textarea(attrs={"rows": 2})
+    )
+    check_definitions = forms.CharField(
+        label="Quality-control checks",
+        help_text="Enter one check per line. Use: Check title | Expected result. All checks are required by default.",
+        widget=forms.Textarea(attrs={"rows": 5, "placeholder": "Display image | Clear image without lines or flicker\nTouch response | Touch responds across the entire display"}),
+    )
+    reassessment_of_id = forms.IntegerField(required=False, widget=forms.HiddenInput)
+
+    def clean_check_definitions(self):
+        raw = self.cleaned_data["check_definitions"]
+        definitions = []
+        for line in raw.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            title, separator, expected = line.partition("|")
+            title = title.strip()
+            expected = expected.strip()
+            if not title:
+                raise forms.ValidationError("Each check needs a title.")
+            definitions.append({"title": title, "expected_result": expected, "is_required": True})
+        if not definitions:
+            raise forms.ValidationError("Add at least one quality-control check.")
+        if len(definitions) > 30:
+            raise forms.ValidationError("An assessment can contain no more than 30 checks.")
+        return definitions
+
+
+class QualityControlCheckResultForm(forms.Form):
+    result = forms.ChoiceField(
+        choices=[choice for choice in QualityControlCheck.Result.choices if choice[0] != QualityControlCheck.Result.PENDING],
+        label="Check result",
+    )
+    actual_result = forms.CharField(
+        required=False, label="Observed result", widget=forms.Textarea(attrs={"rows": 2})
+    )
+    notes = forms.CharField(
+        required=False, label="Notes / explanation", widget=forms.Textarea(attrs={"rows": 2})
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        result = cleaned.get("result")
+        if result in {QualityControlCheck.Result.PASSED, QualityControlCheck.Result.FAILED, QualityControlCheck.Result.INCONCLUSIVE} and not (cleaned.get("actual_result") or "").strip():
+            self.add_error("actual_result", "Record what you observed.")
+        if result in {QualityControlCheck.Result.NOT_APPLICABLE, QualityControlCheck.Result.NOT_PERFORMED} and not (cleaned.get("notes") or "").strip():
+            self.add_error("notes", "An explanation is required for this result.")
+        return cleaned
 
 
 class ExecutionActivityForm(forms.Form):
