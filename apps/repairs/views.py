@@ -682,12 +682,21 @@ def repair_task_detail(request, organization_id, branch_id, public_id, task_publ
             )
             if activity.start_form and start_form_data:
                 activity.start_form.is_valid()
+            result_form_data = request.session.pop(
+                f"execution_result_form_{activity.public_id}", None
+            )
             activity.result_form = (
-                ExecutionResultForm()
+                ExecutionResultForm(data=result_form_data)
+                if result_form_data
+                and can_record_execution_result
+                and activity.status == RepairExecutionActivity.Status.IN_PROGRESS
+                else ExecutionResultForm()
                 if can_record_execution_result
                 and activity.status == RepairExecutionActivity.Status.IN_PROGRESS
                 else None
             )
+            if activity.result_form and result_form_data:
+                activity.result_form.is_valid()
             activity.participant_form = (
                 ExecutionParticipantForm(
                     organization=organization_context.organization,
@@ -1347,6 +1356,12 @@ def execution_activity_action(
                     "quotation_revision": request.POST.get("quotation_revision", ""),
                     "quotation_items": request.POST.getlist("quotation_items"),
                 },
+            }
+        elif action == "finish":
+            request.session[f"execution_result_form_{activity.public_id}"] = {
+                "status": request.POST.get("status", ""),
+                "work_performed": request.POST.get("work_performed", ""),
+                "outcome": request.POST.get("outcome", ""),
             }
         messages.error(request, error_text, extra_tags="execution")
 

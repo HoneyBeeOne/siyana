@@ -449,3 +449,80 @@
 @keyframes execution-progress-spin{to{transform:rotate(360deg)}}
 @keyframes execution-progress-pulse{0%{box-shadow:0 0 0 0 rgba(39,134,109,.28)}70%{box-shadow:0 0 0 13px rgba(39,134,109,0)}100%{box-shadow:0 0 0 0 rgba(39,134,109,0)}}
 @media(prefers-reduced-motion:reduce){.execution-progress-indicator::before,.execution-progress-indicator::after{animation:none}}
+
+/* Subtle live indicator for execution activities currently in progress. */
+.inspection-status.status-in_progress{display:inline-flex;align-items:center;gap:7px}
+.execution-status-indicator{position:relative;display:inline-block;width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#27866d;box-shadow:0 0 0 0 rgba(39,134,109,.38);animation:execution-status-pulse 1.7s ease-out infinite}
+@keyframes execution-status-pulse{0%{box-shadow:0 0 0 0 rgba(39,134,109,.38)}75%{box-shadow:0 0 0 7px rgba(39,134,109,0)}100%{box-shadow:0 0 0 0 rgba(39,134,109,0)}}
+@media(prefers-reduced-motion:reduce){.execution-status-indicator{animation:none}}
+
+
+/* Execution activity cards open their full record in a focused modal. */
+.execution-entry{padding:0;border-top:3px solid #9eafa9}
+.execution-entry:first-of-type{border-top:0}
+.execution-entry-summary{width:100%;border:0;background:transparent;color:inherit;text-align:left;font:inherit}
+.execution-entry-summary:hover .execution-entry-title{color:#167c75}
+.execution-entry-heading{flex:1;min-width:0}
+.execution-entry-heading>span:first-child{display:block;min-width:0}
+.execution-entry-title{display:block;margin-top:5px;color:#31485a;font-size:16px;font-weight:700;line-height:1.4}
+.execution-entry-toggle{transition:background .15s ease,border-color .15s ease}
+.execution-entry-summary:hover .execution-entry-toggle{border-color:#9eafa9;background:#edf4f1}
+.execution-activity-dialog{width:min(760px,calc(100% - 32px))}
+.execution-activity-dialog .execution-entry-content{padding:18px 23px 23px}
+.execution-activity-dialog .execution-entry-content>.execution-description:first-child{margin-top:0}
+.execution-activity-dialog .execution-start-dialog{max-width:min(560px,calc(100% - 32px))}
+@media(max-width:760px){.execution-entry-summary{align-items:center}.execution-entry-summary .execution-entry-heading{flex-direction:row;align-items:center}.execution-entry-title{font-size:15px}.execution-activity-dialog .execution-entry-content{padding:15px 17px 18px}}
+
+.execution-activity-dialog-status{display:inline-flex;align-items:center;gap:7px;margin-top:10px}
+
+/* Clear visual hierarchy for customer-approved execution scope and result actions. */
+.execution-authorization-panel{margin:20px 0;padding:17px 18px;border:2px solid #9bb8a5;border-radius:12px;background:linear-gradient(145deg,#f7fbf8 0%,#f1f8f4 100%)}
+.execution-authorization-heading{display:flex;align-items:center;gap:11px}
+.execution-authorization-icon{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#dcefe3;color:#28744f;font-size:15px;font-weight:800}
+.execution-authorization-heading>div{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+.execution-authorization-label{color:#648575;font-size:9px;font-weight:800;letter-spacing:1.05px}
+.execution-authorization-heading>div>strong{color:#294b3b;font-size:15px}
+.execution-authorization-revision{padding:6px 10px;border:1px solid #d4e5d9;border-radius:20px;background:#fff;color:#47735b;font-size:11px;font-weight:700;white-space:nowrap}
+.execution-authorization-meta{margin:10px 0 0 41px;color:#6d8176;font-size:11px;line-height:1.5}
+.execution-scope-list{margin:15px 0 0 41px;padding-top:13px;border-top:1px solid #dce9e0}
+.execution-scope-list h4{margin:0 0 9px;color:#526c5c;font-size:11px;font-weight:700}
+.execution-scope-list ul{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.execution-scope-list li{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border:1px solid #e0ebe4;border-radius:8px;background:rgba(255,255,255,.82);color:#40594a;font-size:13px;line-height:1.5}
+.execution-scope-list li>span:first-child{display:grid;place-items:center;flex:0 0 17px;width:17px;height:17px;margin-top:1px;border-radius:50%;background:#e5f2e9;color:#39805a;font-size:10px;font-weight:800}
+.execution-activity-actions{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:22px;padding:15px 16px;border:1px solid #e1e8ed;border-radius:11px;background:#f7f9fb}
+.execution-activity-actions>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.execution-activity-actions>div strong{color:#344b5e;font-size:13px}
+.execution-activity-actions>div span{color:#71808e;font-size:11px;line-height:1.5}
+.execution-activity-actions .button{flex:0 0 auto;min-height:42px;padding:10px 16px}
+@media(max-width:560px){.execution-authorization-panel{padding:14px}.execution-authorization-revision{margin-left:auto}.execution-authorization-meta,.execution-scope-list{margin-left:0}.execution-activity-actions{align-items:stretch;flex-direction:column;gap:12px}.execution-activity-actions .button{width:100%}}
+
+/* Bottom status bar for task workflow updates. */
+.task-status-notifications{position:fixed;z-index:1500;right:24px;bottom:22px;left:calc(250px + 24px);display:flex;flex-direction:column;align-items:center;gap:9px;pointer-events:none}
+.task-status-toast{display:flex;align-items:center;gap:12px;width:min(100%,760px);min-height:58px;padding:12px 15px;border:1px solid #d8e7e2;border-left:4px solid #4b9b7b;border-radius:9px;background:#fff;box-shadow:0 10px 34px rgba(24,44,58,.18);color:#365448;pointer-events:auto;animation:task-status-toast-in .2s ease-out}
+.task-status-toast.is-error{border-color:#eadfe0;border-left-color:#bd777d;color:#87575b}
+.task-status-toast.is-info{border-color:#dce6ed;border-left-color:#7195b2;color:#496579}
+.task-status-toast-icon{width:27px;height:27px;flex:0 0 27px;display:grid;place-items:center;border-radius:50%;background:#e8f3ed;color:#397b5c;font-size:14px;font-weight:800}
+.task-status-toast.is-error .task-status-toast-icon{background:#f6ebec;color:#a05e64}
+.task-status-toast.is-info .task-status-toast-icon{background:#edf3f8;color:#557c9a}
+.task-status-toast-message{flex:1;font-size:13px;font-weight:600;line-height:1.5}
+.task-status-toast-close{width:30px;height:30px;flex:0 0 30px;border:0;border-radius:6px;background:transparent;color:#7c8b92;font-size:23px;line-height:1;cursor:pointer}
+.task-status-toast-close:hover{background:#f0f4f3;color:#344b45}
+.task-status-toast.is-error .task-status-toast-close:hover{background:#f8eeee;color:#87575b}
+.task-status-toast.is-dismissing{opacity:0;transform:translateY(8px);transition:opacity .2s ease,transform .2s ease}
+@keyframes task-status-toast-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){.task-status-notifications{right:12px;bottom:12px;left:12px}.task-status-toast{min-height:54px;padding:10px 12px}.task-status-toast-message{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.task-status-toast{animation:none}.task-status-toast.is-dismissing{transition:none}}
+
+/* Stronger, compact notification stack anchored to the bottom-right corner. */
+.task-status-notifications{right:24px;bottom:24px;left:auto;width:min(460px,calc(100vw - 48px));align-items:stretch;gap:11px}
+.task-status-toast{width:100%;min-height:68px;gap:14px;padding:15px 16px;border:1px solid #b9d8ca;border-left:6px solid #21865e;border-radius:11px;background:#fff;box-shadow:0 12px 38px rgba(20,42,52,.28);color:#203f32}
+.task-status-toast.is-error{border-color:#e2bfc2;border-left-color:#b83f4b;background:#fff;color:#762f38}
+.task-status-toast.is-info{border-color:#bfd1e0;border-left-color:#3979a8;background:#fff;color:#294b65}
+.task-status-toast-icon{width:34px;height:34px;flex-basis:34px;background:#dff2e7;color:#176a46;font-size:17px}
+.task-status-toast.is-error .task-status-toast-icon{background:#f9e5e7;color:#a22e3b}
+.task-status-toast.is-info .task-status-toast-icon{background:#e5eff8;color:#326b99}
+.task-status-toast-message{font-size:14px;font-weight:700;line-height:1.55}
+.task-status-toast-close{width:34px;height:34px;flex-basis:34px;border-radius:8px;color:#52666c;font-size:27px;font-weight:500}
+.task-status-toast-close:hover{background:#eaf2ee;color:#203f32}
+.task-status-toast.is-error .task-status-toast-close:hover{background:#f9e5e7;color:#762f38}
+@media(max-width:760px){.task-status-notifications{right:12px;bottom:12px;left:auto;width:calc(100vw - 24px)}.task-status-toast{min-height:62px;padding:12px}.task-status-toast-message{font-size:13px}}

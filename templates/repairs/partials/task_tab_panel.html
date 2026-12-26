@@ -1,3 +1,14 @@
+<div class="task-status-notifications" data-task-status-notifications aria-live="polite" aria-atomic="false">
+    {% if messages %}
+        {% for message in messages %}
+        <div class="task-status-toast{% if 'error' in message.tags %} is-error{% elif 'success' in message.tags %} is-success{% else %} is-info{% endif %}" role="{% if 'error' in message.tags %}alert{% else %}status{% endif %}" data-status-toast>
+            <span class="task-status-toast-icon" aria-hidden="true">{% if 'error' in message.tags %}!{% elif 'success' in message.tags %}✓{% else %}i{% endif %}</span>
+            <span class="task-status-toast-message">{{ message }}</span>
+            <button class="task-status-toast-close" type="button" aria-label="Dismiss notification" data-dismiss-status-toast>×</button>
+        </div>
+        {% endfor %}
+    {% endif %}
+</div>
 {% if active_tab == "planning" and can_view_authorizations or active_tab == "planning" and can_record_decision %}
 <section class="detail-card authorization-card" id="customer-authorization-section">
     <div class="detail-card-heading"><div><span class="detail-kicker">CUSTOMER DECISION &amp; SCOPE CONTROL</span><h2>Customer authorization</h2></div></div>
@@ -15,18 +26,6 @@
         </div>
         <div class="form-actions authorization-submit-row">
             <button class="button button-primary" type="submit">Record customer decision</button>
-            {% if messages %}
-            <div class="task-feedback" aria-live="polite" data-authorization-feedback>
-                {% for message in messages %}
-                {% if 'execution' not in message.tags %}
-                <div class="alert alert-{{ message.tags|default:'info' }}" role="{% if 'error' in message.tags %}alert{% else %}status{% endif %}">
-                    <span class="alert-icon" aria-hidden="true">{% if 'error' in message.tags %}!{% elif 'success' in message.tags %}✓{% else %}i{% endif %}</span>
-                    <span>{{ message }}</span>
-                </div>
-                {% endif %}
-                {% endfor %}
-            </div>
-            {% endif %}
         </div>
     </form>
     {% elif can_record_decision %}
@@ -81,30 +80,20 @@
     <div class="execution-intro">
         <p>Execution records describe work actually performed. Planning an activity does not authorize it, and completing an activity does not complete the repair task or pass quality control.</p>
     </div>
-    {% if messages %}
-    <div class="execution-feedback" aria-live="polite" id="execution-feedback">
-        {% for message in messages %}
-        {% if 'execution' in message.tags %}
-        <div class="alert alert-{{ message.tags|default:'info' }}" role="{% if 'error' in message.tags %}alert{% else %}status{% endif %}">
-            <span class="alert-icon" aria-hidden="true">{% if 'error' in message.tags %}!{% elif 'success' in message.tags %}✓{% else %}i{% endif %}</span>
-            <span>{{ message }}</span>
-        </div>
-        {% endif %}
-        {% endfor %}
-    </div>
-    {% endif %}
     <div class="execution-history">
         <h3>Execution activity history</h3>
         {% for activity in execution_activities %}
-        <details class="execution-entry" id="execution-activity-{{ activity.public_id }}">
-            <summary class="execution-entry-summary">
-                <div class="execution-entry-heading">
-                    <div><span class="execution-type">{{ activity.get_activity_type_display }}</span><h4>{{ activity.title }}</h4></div>
-                    <span class="inspection-status status-{{ activity.status }}">{{ activity.get_status_display }}</span>
-                </div>
+        <article class="execution-entry" id="execution-activity-{{ activity.public_id }}">
+            <button class="execution-entry-summary" type="button" data-open-execution-dialog="execution-activity-dialog-{{ activity.pk }}" aria-haspopup="dialog">
+                <span class="execution-entry-heading">
+                    <span><span class="execution-type">{{ activity.get_activity_type_display }}</span><span class="execution-entry-title">{{ activity.title }}</span></span>
+                    <span class="inspection-status status-{{ activity.status }}">{% if activity.status == "in_progress" %}<span class="execution-status-indicator" aria-hidden="true"></span>{% endif %}{{ activity.get_status_display }}</span>
+                </span>
                 <span class="execution-entry-toggle" aria-hidden="true"></span>
-            </summary>
-            <div class="execution-entry-content">
+            </button>
+            <dialog class="execution-start-dialog execution-activity-dialog" id="execution-activity-dialog-{{ activity.pk }}">
+                <div class="execution-dialog-heading"><div><span class="detail-kicker">EXECUTION ACTIVITY · {{ activity.get_activity_type_display|upper }}</span><h3>{{ activity.title }}</h3><span class="inspection-status status-{{ activity.status }} execution-activity-dialog-status">{% if activity.status == "in_progress" %}<span class="execution-status-indicator" aria-hidden="true"></span>{% endif %}{{ activity.get_status_display }}</span></div><button class="execution-dialog-close" type="button" aria-label="Close dialog" data-close-execution-dialog>×</button></div>
+                <div class="execution-entry-content">
             <p class="execution-description">{{ activity.description }}</p>
             <div class="execution-meta">
                 <span><strong>Responsible:</strong> {{ activity.responsible_employee.get_full_name|default:activity.responsible_employee.username }}</span>
@@ -114,10 +103,23 @@
                 {% if activity.finished_at %}<span><strong>Finished:</strong> {{ activity.finished_at|date:"d F Y · H:i" }}</span>{% endif %}
             </div>
             {% if activity.authorization_decision %}
-            <div class="execution-authorization-note">Started under customer approval for quotation revision {{ activity.authorization_decision.quotation_revision.revision_number }} · Decision #{{ activity.authorization_decision.pk }}.</div>
-            {% if activity.scope_items.all %}
-            <div class="execution-scope-record"><strong>Authorized quotation items for this activity</strong><ul>{% for scope_item in activity.scope_items.all %}<li>{{ scope_item.quotation_item.description }}</li>{% endfor %}</ul></div>
-            {% endif %}
+            <section class="execution-authorization-panel" aria-label="Customer authorization">
+                <div class="execution-authorization-heading">
+                    <span class="execution-authorization-icon" aria-hidden="true">✓</span>
+                    <div>
+                        <span class="execution-authorization-label">CUSTOMER AUTHORIZATION</span>
+                        <strong>Approved work</strong>
+                    </div>
+                    <span class="execution-authorization-revision">Revision {{ activity.authorization_decision.quotation_revision.revision_number }}</span>
+                </div>
+                <div class="execution-authorization-meta">Decision #{{ activity.authorization_decision.pk }} · This activity is limited to the approved items below.</div>
+                {% if activity.scope_items.all %}
+                <div class="execution-scope-list">
+                    <h4>Work covered by this approval</h4>
+                    <ul>{% for scope_item in activity.scope_items.all %}<li><span aria-hidden="true">✓</span><span>{{ scope_item.quotation_item.description }}</span></li>{% endfor %}</ul>
+                </div>
+                {% endif %}
+            </section>
             {% endif %}
             {% with participants=activity.participant_records.all %}
             {% if participants %}
@@ -144,14 +146,21 @@
             {% endif %}
             {% endif %}
             {% if activity.result_form %}
-            <form class="execution-inline-form" method="post" action="{% url 'repairs:execution_activity_action' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id task_public_id=task.public_id activity_public_id=activity.public_id %}">
-                {% csrf_token %}<input type="hidden" name="action" value="finish">
-                <h5>Record the execution result</h5>
-                {% for field in activity.result_form %}
-                <div class="task-form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>
-                {% endfor %}
-                <button class="button button-primary" type="submit">Save execution result</button>
-            </form>
+            <div class="execution-activity-actions">
+                <div><strong>Ready to record this activity?</strong><span>Save the work performed and its outcome.</span></div>
+                <button class="button button-primary execution-result-trigger" type="button" data-open-execution-dialog="execution-result-dialog-{{ activity.pk }}">Save execution result</button>
+            </div>
+            <dialog class="execution-start-dialog execution-result-dialog" id="execution-result-dialog-{{ activity.pk }}" {% if activity.result_form.errors %}data-reopen-result-dialog{% endif %}>
+                <div class="execution-dialog-heading"><div><span class="detail-kicker">RECORD REPAIR WORK</span><h3>Save execution result</h3></div><button class="execution-dialog-close" type="button" aria-label="Close dialog" data-close-execution-dialog>×</button></div>
+                <p class="execution-dialog-intro">Record what was performed and the final outcome of this activity.</p>
+                <form class="execution-inline-form" method="post" action="{% url 'repairs:execution_activity_action' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id task_public_id=task.public_id activity_public_id=activity.public_id %}">
+                    {% csrf_token %}<input type="hidden" name="action" value="finish">
+                    {% for field in activity.result_form %}
+                    <div class="task-form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>
+                    {% endfor %}
+                    <div class="execution-dialog-actions"><button class="button button-secondary" type="button" data-close-execution-dialog>Cancel</button><button class="button button-primary" type="submit">Save execution result</button></div>
+                </form>
+            </dialog>
             {% endif %}
             {% if activity.participant_form %}
             <form class="execution-participant-form" method="post" action="{% url 'repairs:execution_activity_action' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id task_public_id=task.public_id activity_public_id=activity.public_id %}">
@@ -160,8 +169,9 @@
                 <button class="button button-secondary" type="submit">Add participant</button>
             </form>
             {% endif %}
-            </div>
-        </details>
+                </div>
+            </dialog>
+        </article>
         {% empty %}
         <div class="execution-empty-state">
             <strong>No planned activities yet</strong>

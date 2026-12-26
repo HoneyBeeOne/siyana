@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}{{ task.title }} · Siyana{% endblock %}
 {% block breadcrumb %}<a href="{% url 'repairs:order_list' organization_id=organization.pk branch_id=branch.pk %}">Repair orders</a><span class="crumb-divider">/</span><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">Order details</a><span class="crumb-divider">/</span>Repair task{% endblock %}
-{% block extra_scripts %}<link rel="stylesheet" href="{% static 'css/orders.css' %}"><script src="{% static 'js/task-authorization.js' %}" defer></script><script src="{% static 'js/task-workflow-tabs.js' %}" defer></script><script src="{% static 'js/execution-start-dialogs.js' %}" defer></script>{% endblock %}
+{% block extra_scripts %}<link rel="stylesheet" href="{% static 'css/orders.css' %}"><script src="{% static 'js/task-authorization.js' %}" defer></script><script src="{% static 'js/task-workflow-tabs.js' %}" defer></script><script src="{% static 'js/execution-start-dialogs.js' %}" defer></script><script src="{% static 'js/task-status-notifications.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="detail-back"><a href="{% url 'repairs:order_detail' organization_id=organization.pk branch_id=branch.pk public_id=order.public_id %}">← Back to repair order</a></div>
 <div class="page-heading detail-page-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span>REPAIR TASK</div><h1>{{ task.title }}</h1><p class="page-description">{{ task.get_task_type_display }} · Created {{ task.created_at|date:"d F Y · H:i" }}</p></div><span class="inspection-status status-{{ task.status }}">{{ task.get_status_display }}</span></div>

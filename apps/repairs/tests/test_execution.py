@@ -467,6 +467,9 @@ class RepairExecutionTests(TestCase):
         self.assertContains(response, activity.title)
         self.assertContains(response, 'class="execution-entry"')
         self.assertContains(response, 'class="execution-entry-summary"')
+        self.assertContains(response, 'data-open-execution-dialog="execution-activity-dialog-')
+        self.assertContains(response, 'class="execution-start-dialog execution-activity-dialog"')
+        self.assertNotContains(response, '<details class="execution-entry"', html=False)
         self.assertContains(response, "Quotation items this activity will cover")
 
         partial_response = self.client.get(
@@ -511,9 +514,33 @@ class RepairExecutionTests(TestCase):
         activity.refresh_from_db()
         self.assertEqual(activity.status, RepairExecutionActivity.Status.IN_PROGRESS)
         self.assertEqual(activity.authorization_decision, decision)
-        response = self.client.get(detail_url)
+        response = self.client.get(detail_url + "?tab=execution")
         self.assertContains(response, "Repair execution in progress")
+        self.assertContains(response, "execution-activity-dialog-status")
+        self.assertContains(response, "execution-status-indicator")
         self.assertNotContains(response, "Record a customer decision")
+        self.assertContains(response, "Save execution")
+        self.assertContains(response, 'id="execution-result-dialog-')
+        self.assertContains(response, "data-open-execution-dialog")
+
+        invalid_response = self.client.post(
+            action_url,
+            {
+                "action": "finish",
+                "status": RepairExecutionActivity.Status.COMPLETED,
+                "work_performed": "",
+                "outcome": "",
+            },
+        )
+        self.assertEqual(
+            invalid_response["Location"],
+            detail_url + "?tab=execution#repair-execution-section",
+        )
+        response = self.client.get(detail_url + "?tab=execution")
+        self.assertContains(response, "data-reopen-result-dialog")
+        self.assertContains(response, "execution-result-dialog")
+        self.assertContains(response, "Work performed")
+        self.assertContains(response, "This field is required.")
 
         response = self.client.post(
             action_url,
@@ -532,6 +559,11 @@ class RepairExecutionTests(TestCase):
         self.task.refresh_from_db()
         self.assertEqual(activity.status, RepairExecutionActivity.Status.COMPLETED)
         self.assertEqual(self.task.status, RepairTask.Status.IN_PROGRESS)
+        response = self.client.get(detail_url + "?tab=execution")
+        self.assertContains(response, "Execution outcome recorded.")
+        self.assertContains(response, "data-task-status-notifications")
+        self.assertContains(response, "data-status-toast")
+        self.assertContains(response, "data-dismiss-status-toast")
 
 
     def test_execution_events_are_included_in_repair_order_traceability(self):

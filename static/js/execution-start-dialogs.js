@@ -6,7 +6,7 @@
     };
 
     const reopenInvalidDialogs = (root = document) => {
-        root.querySelectorAll("[data-reopen-start-dialog]").forEach(openDialog);
+        root.querySelectorAll("[data-reopen-start-dialog], [data-reopen-result-dialog]").forEach(openDialog);
     };
 
     const showStartedState = (dialog) => {
@@ -16,10 +16,11 @@
     };
 
     document.addEventListener("submit", async (event) => {
-        const form = event.target.closest(".execution-start-dialog form");
+        const form = event.target.closest("form");
         if (!form) return;
+        const dialog = form.closest('dialog[id^="execution-start-dialog-"]:not(.execution-result-dialog)');
+        if (!dialog || !dialog.contains(form)) return;
         event.preventDefault();
-        const dialog = form.closest("dialog");
         const submitButton = form.querySelector('button[type="submit"]');
         if (form.dataset.submitting === "true") return;
         form.dataset.submitting = "true";
@@ -55,7 +56,7 @@
             form.dataset.submitting = "false";
             if (submitButton) { submitButton.disabled = false; submitButton.textContent = "Start execution"; }
             dialog.removeAttribute("aria-busy");
-            window.alert(error.message || "Unable to start execution. Please try again.");
+            window.SiyanaStatusNotifications?.show(error.message || "Unable to start execution. Please try again.", "error");
         }
     });
 

@@ -32,6 +32,10 @@
             const updatedSection = parsed.querySelector("#customer-authorization-section");
             if (!updatedSection) throw new Error("The updated authorization section was not returned.");
 
+            const notificationHost = document.querySelector("[data-task-status-notifications]");
+            const returnedNotifications = parsed.querySelectorAll("[data-task-status-notifications] [data-status-toast]");
+            if (notificationHost) returnedNotifications.forEach((toast) => notificationHost.append(toast.cloneNode(true)));
+
             section.replaceWith(updatedSection);
         } catch (error) {
             section.removeAttribute("aria-busy");
@@ -40,15 +44,7 @@
                 submitButton.disabled = false;
                 submitButton.textContent = originalButtonText;
             }
-            let feedback = section.querySelector("[data-authorization-feedback]");
-            if (!feedback) {
-                feedback = document.createElement("div");
-                feedback.className = "task-feedback";
-                feedback.dataset.authorizationFeedback = "";
-                feedback.setAttribute("aria-live", "polite");
-                section.querySelector(".authorization-submit-row")?.append(feedback);
-            }
-            feedback.innerHTML = '<div class="alert alert-error" role="alert"><span class="alert-icon" aria-hidden="true">!</span><span>We could not update this section. Please try again.</span></div>';
+            window.SiyanaStatusNotifications?.show("We could not update this section. Please try again.", "error");
         }
     });
 })();
