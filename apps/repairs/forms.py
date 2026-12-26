@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.forms import inlineformset_factory
 
@@ -11,6 +12,7 @@ from apps.repairs.models import (
     InspectionActivity,
     QuotationItem,
     QuotationRevision,
+    RepairExecutionActivity,
     RepairTask,
 )
 
@@ -303,3 +305,135 @@ class CustomerDecisionForm(forms.Form):
             .distinct()
             .order_by("-revision_number", "-pk")
         )
+
+
+
+class ExecutionActivityForm(forms.Form):
+    activity_type = forms.ChoiceField(
+        choices=RepairExecutionActivity.ActivityType.choices, label="Activity type"
+    )
+    title = forms.CharField(max_length=180, label="Activity title")
+    description = forms.CharField(
+        label="Planned work",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+    responsible_employee = forms.ModelChoiceField(
+        queryset=get_user_model().objects.none(),
+        label="Responsible employee",
+    )
+
+    def __init__(self, *args, organization, branch, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.repairs.services.execution import get_execution_eligible_employees
+
+        employees = get_execution_eligible_employees(organization=organization, branch=branch)
+        self.fields["responsible_employee"].queryset = get_user_model().objects.filter(
+            pk__in=[employee.pk for employee in employees]
+        ).order_by("first_name", "last_name", "username")
+        self.fields["responsible_employee"].label_from_instance = lambda employee: (
+            employee.get_full_name() or employee.username
+        )
+
+
+class ExecutionParticipantForm(forms.Form):
+    employee = forms.ModelChoiceField(
+        queryset=get_user_model().objects.none(),
+        label="Additional participant",
+    )
+
+    def __init__(self, *args, organization, branch, responsible_employee, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.repairs.services.execution import get_execution_eligible_employees
+
+        employees = get_execution_eligible_employees(organization=organization, branch=branch)
+        self.fields["employee"].queryset = get_user_model().objects.filter(
+            pk__in=[
+                employee.pk for employee in employees
+                if employee.pk != responsible_employee.pk
+            ]
+        ).order_by("first_name", "last_name", "username")
+        self.fields["employee"].label_from_instance = lambda employee: (
+            employee.get_full_name() or employee.username
+        )
+
+
+class ExecutionStartForm(forms.Form):
+    quotation_revision = forms.ModelChoiceField(
+        queryset=QuotationRevision.objects.none(),
+        label="Customer-approved quotation revision",
+    )
+    quotation_items = forms.ModelMultipleChoiceField(
+        queryset=QuotationItem.objects.none(),
+        label="Quotation items this activity will cover",
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, task, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.utils import timezone
+
+        from apps.repairs.services.authorizations import get_task_authorization
+
+        revisions = (
+            QuotationRevision.objects.filter(
+                quotation__repair_order=task.repair_order,
+                quotation__organization=task.organization,
+                quotation__branch=task.branch,
+                status=QuotationRevision.Status.ISSUED,
+                items__task=task,
+            )
+            .filter(Q(valid_until__isnull=True) | Q(valid_until__gt=timezone.now()))
+            .distinct()
+            .order_by("-revision_number", "-pk")
+        )
+        approved_revisions = [
+            revision.pk
+            for revision in revisions
+            if get_task_authorization(task=task, quotation_revision=revision) is not None
+        ]
+        self.fields["quotation_revision"].queryset = revisions.filter(pk__in=approved_revisions)
+        self.fields["quotation_revision"].label_from_instance = lambda revision: (
+            f"Revision {revision.revision_number} · {revision.quotation.public_id}"
+        )
+        self.fields["quotation_items"].queryset = (
+            QuotationItem.objects.filter(
+                task=task,
+                revision_id__in=approved_revisions,
+                revision__quotation__repair_order=task.repair_order,
+            )
+            .select_related("revision")
+            .order_by("-revision__revision_number", "pk")
+        )
+        self.fields["quotation_items"].label_from_instance = lambda item: (
+            f"Revision {item.revision.revision_number}: {item.description}"
+        )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        revision = cleaned_data.get("quotation_revision")
+        items = cleaned_data.get("quotation_items")
+        if revision and items and any(item.revision_id != revision.pk for item in items):
+            self.add_error(
+                "quotation_items",
+                "Select only quoted items from the approved quotation revision chosen above.",
+            )
+        return cleaned_data
+
+
+class ExecutionResultForm(forms.Form):
+    status = forms.ChoiceField(
+        choices=(
+            (RepairExecutionActivity.Status.COMPLETED, "Completed"),
+            (RepairExecutionActivity.Status.INTERRUPTED, "Interrupted"),
+            (RepairExecutionActivity.Status.UNABLE_TO_COMPLETE, "Unable to complete"),
+        ),
+        label="Activity outcome",
+    )
+    work_performed = forms.CharField(
+        label="Work performed",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+    outcome = forms.CharField(
+        label="Result or explanation",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )

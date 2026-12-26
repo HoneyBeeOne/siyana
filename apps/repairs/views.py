@@ -26,6 +26,10 @@ from apps.repairs.forms import (
     CustomerDecisionForm,
     DiagnosticFindingForm,
     DiagnosticTestForm,
+    ExecutionActivityForm,
+    ExecutionParticipantForm,
+    ExecutionResultForm,
+    ExecutionStartForm,
     InspectionActivityForm,
     ObservationForm,
     QuotationItemEditFormSet,
@@ -38,6 +42,7 @@ from apps.repairs.models import (
     InspectionActivity,
     QuotationItem,
     QuotationRevision,
+    RepairExecutionActivity,
     RepairOrder,
     RepairTask,
 )
@@ -46,24 +51,32 @@ from apps.repairs.services import (
     AUTHORIZATION_RECORD_PERMISSION,
     AUTHORIZATION_VIEW_PERMISSION,
     AUTHORIZATION_WITHDRAW_PERMISSION,
+    EXECUTION_MANAGE_PERMISSION,
+    EXECUTION_RESULT_PERMISSION,
+    EXECUTION_START_PERMISSION,
+    EXECUTION_VIEW_PERMISSION,
     QUOTATIONS_ISSUE_PERMISSION,
     QUOTATIONS_LIFECYCLE_PERMISSION,
     QUOTATIONS_MANAGE_PERMISSION,
     TASKS_MANAGE_PERMISSION,
     add_diagnostic_finding,
     add_diagnostic_test,
+    add_execution_participant,
     add_observation,
     cancel_quotation_revision,
     cancel_repair_task,
+    create_execution_activity,
     create_inspection_activity,
     create_quotation_draft,
     create_quotation_revision,
     create_repair_order_intake,
     create_repair_task,
     expire_quotation_revision,
+    finish_execution_activity,
     get_task_authorization,
     issue_quotation_revision,
     record_customer_decision,
+    start_execution_activity,
     transition_inspection_activity,
     update_quotation_draft,
     withdraw_customer_authorization,
@@ -549,13 +562,20 @@ def repair_task_detail(request, organization_id, branch_id, public_id, task_publ
                 },
             )
         )
-    can_record_decision = has_organization_permission(
+    task_is_pre_execution = task.status in {
+        RepairTask.Status.IDENTIFIED,
+        RepairTask.Status.AWAITING_QUOTATION,
+        RepairTask.Status.AWAITING_CUSTOMER_DECISION,
+        RepairTask.Status.READY_TO_START,
+        RepairTask.Status.AWAITING_PARTS,
+    }
+    can_record_decision = task_is_pre_execution and has_organization_permission(
         context=organization_context, permission_code=AUTHORIZATION_RECORD_PERMISSION
     )
     can_view_authorizations = has_organization_permission(
         context=organization_context, permission_code=AUTHORIZATION_VIEW_PERMISSION
     )
-    can_withdraw_authorization = has_organization_permission(
+    can_withdraw_authorization = task_is_pre_execution and has_organization_permission(
         context=organization_context, permission_code=AUTHORIZATION_WITHDRAW_PERMISSION
     )
     decisions = []
@@ -616,10 +636,87 @@ def repair_task_detail(request, organization_id, branch_id, public_id, task_publ
             )
         else:
             task_authorization_state = "no_active_quotation"
-    return render(
-        request,
-        "repairs/task_detail.html",
-        {
+    can_view_execution = has_organization_permission(
+        context=organization_context, permission_code=EXECUTION_VIEW_PERMISSION
+    )
+    can_manage_execution = has_organization_permission(
+        context=organization_context, permission_code=EXECUTION_MANAGE_PERMISSION
+    )
+    can_start_execution = has_organization_permission(
+        context=organization_context, permission_code=EXECUTION_START_PERMISSION
+    )
+    can_record_execution_result = has_organization_permission(
+        context=organization_context, permission_code=EXECUTION_RESULT_PERMISSION
+    )
+    task_can_receive_execution = task.status not in {
+        RepairTask.Status.CANCELLED,
+        RepairTask.Status.COMPLETED,
+        RepairTask.Status.READY_FOR_HANDOVER,
+        RepairTask.Status.UNABLE_TO_PROCEED,
+    }
+    execution_activities = []
+    if can_view_execution:
+        execution_activities = list(
+            RepairExecutionActivity.objects.filter(
+                task=task,
+                repair_order=order,
+                organization=organization_context.organization,
+                branch=branch_context.branch,
+            )
+            .select_related("responsible_employee", "created_by", "authorization_decision")
+            .prefetch_related("participant_records__employee", "scope_items__quotation_item")
+            .order_by("-created_at", "-pk")
+        )
+        for activity in execution_activities:
+            start_form_data = request.session.pop(
+                f"execution_start_form_{activity.public_id}", None
+            )
+            activity.start_form = (
+                ExecutionStartForm(data=start_form_data["data"], task=task)
+                if start_form_data
+                else ExecutionStartForm(task=task)
+                if can_start_execution
+                and task_can_receive_execution
+                and activity.status == RepairExecutionActivity.Status.PLANNED
+                else None
+            )
+            if activity.start_form and start_form_data:
+                activity.start_form.is_valid()
+            activity.result_form = (
+                ExecutionResultForm()
+                if can_record_execution_result
+                and activity.status == RepairExecutionActivity.Status.IN_PROGRESS
+                else None
+            )
+            activity.participant_form = (
+                ExecutionParticipantForm(
+                    organization=organization_context.organization,
+                    branch=branch_context.branch,
+                    responsible_employee=activity.responsible_employee,
+                )
+                if can_manage_execution
+                and task_can_receive_execution
+                and activity.status
+                in {
+                    RepairExecutionActivity.Status.PLANNED,
+                    RepairExecutionActivity.Status.IN_PROGRESS,
+                }
+                else None
+            )
+    execution_activity_form = (
+        ExecutionActivityForm(
+            organization=organization_context.organization,
+            branch=branch_context.branch,
+        )
+        if can_manage_execution and task_can_receive_execution
+        else None
+    )
+    active_tab = request.GET.get("tab", "planning")
+    if active_tab not in {"planning", "execution"}:
+        active_tab = "planning"
+
+    context = {
+            "active_tab": active_tab,
             "organization": organization_context.organization,
             "branch": branch_context.branch,
             "order": order,
@@ -637,8 +734,19 @@ def repair_task_detail(request, organization_id, branch_id, public_id, task_publ
                 if can_record_decision
                 else False
             ),
-        },
+            "can_view_execution": can_view_execution,
+            "can_manage_execution": can_manage_execution,
+            "can_start_execution": can_start_execution,
+            "can_record_execution_result": can_record_execution_result,
+            "execution_activities": execution_activities,
+            "execution_activity_form": execution_activity_form,
+    }
+    template_name = (
+        "repairs/partials/task_tab_panel.html"
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        else "repairs/task_detail.html"
     )
+    return render(request, template_name, context)
 
 
 @login_required
@@ -1066,4 +1174,190 @@ def inspection_activity_detail(request, organization_id, branch_id, public_id, a
             "test_form": test_form,
             "finding_form": finding_form,
         },
+    )
+
+
+@login_required
+def execution_activity_create(request, organization_id, branch_id, public_id, task_public_id):
+    if request.method != "POST":
+        raise Http404
+    organization_context = resolve_organization_context(
+        user=request.user, organization_id=organization_id
+    )
+    branch_context = resolve_branch_context(
+        organization_context=organization_context, branch_id=branch_id
+    )
+    require_organization_permission(
+        context=organization_context, permission_code=REPAIR_INSPECT_PERMISSION
+    )
+    require_organization_permission(
+        context=organization_context, permission_code=EXECUTION_VIEW_PERMISSION
+    )
+    order = get_repair_order(
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+        public_id=public_id,
+    )
+    if order is None:
+        raise Http404
+    task = RepairTask.objects.filter(
+        public_id=task_public_id,
+        repair_order=order,
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+    ).first()
+    if task is None:
+        raise Http404
+
+    form = ExecutionActivityForm(
+        request.POST,
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+    )
+    if form.is_valid():
+        try:
+            activity = create_execution_activity(
+                organization_context=organization_context,
+                branch_context=branch_context,
+                task_id=task.pk,
+                **form.cleaned_data,
+            )
+        except (PermissionDenied, ValidationError) as error:
+            if isinstance(error, PermissionDenied):
+                raise
+            messages.error(request, " ".join(error.messages), extra_tags="execution")
+        else:
+            messages.success(request, f"Planned execution activity: {activity.title}.", extra_tags="execution")
+    else:
+        messages.error(request, "Please check the execution activity details and try again.", extra_tags="execution")
+    return redirect(
+        reverse(
+            "repairs:task_detail",
+            kwargs={
+                "organization_id": organization_id,
+                "branch_id": branch_id,
+                "public_id": order.public_id,
+                "task_public_id": task.public_id,
+            },
+        ) + "?tab=planning"
+    )
+
+
+@login_required
+def execution_activity_action(
+    request, organization_id, branch_id, public_id, task_public_id, activity_public_id
+):
+    if request.method != "POST":
+        raise Http404
+    organization_context = resolve_organization_context(
+        user=request.user, organization_id=organization_id
+    )
+    branch_context = resolve_branch_context(
+        organization_context=organization_context, branch_id=branch_id
+    )
+    require_organization_permission(
+        context=organization_context, permission_code=REPAIR_INSPECT_PERMISSION
+    )
+    require_organization_permission(
+        context=organization_context, permission_code=EXECUTION_VIEW_PERMISSION
+    )
+    order = get_repair_order(
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+        public_id=public_id,
+    )
+    if order is None:
+        raise Http404
+    task = RepairTask.objects.filter(
+        public_id=task_public_id,
+        repair_order=order,
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+    ).first()
+    if task is None:
+        raise Http404
+    activity = RepairExecutionActivity.objects.filter(
+        public_id=activity_public_id,
+        task=task,
+        repair_order=order,
+        organization=organization_context.organization,
+        branch=branch_context.branch,
+    ).first()
+    if activity is None:
+        raise Http404
+
+    action = request.POST.get("action")
+    try:
+        if action == "start":
+            form = ExecutionStartForm(request.POST, task=task)
+            if not form.is_valid():
+                raise ValidationError(
+                    " ".join(
+                        str(error)
+                        for errors in form.errors.values()
+                        for error in errors
+                    )
+                )
+            start_execution_activity(
+                organization_context=organization_context,
+                branch_context=branch_context,
+                activity_id=activity.pk,
+                quotation_revision_id=form.cleaned_data["quotation_revision"].pk,
+                quotation_item_ids=[
+                    item.pk for item in form.cleaned_data["quotation_items"]
+                ],
+            )
+            messages.success(request, "Repair execution activity started.", extra_tags="execution")
+        elif action == "finish":
+            form = ExecutionResultForm(request.POST)
+            if not form.is_valid():
+                raise ValidationError("Record the work performed and its outcome.")
+            finish_execution_activity(
+                organization_context=organization_context,
+                branch_context=branch_context,
+                activity_id=activity.pk,
+                **form.cleaned_data,
+            )
+            messages.success(request, "Execution outcome recorded.", extra_tags="execution")
+        elif action == "participant":
+            form = ExecutionParticipantForm(
+                request.POST,
+                organization=organization_context.organization,
+                branch=branch_context.branch,
+                responsible_employee=activity.responsible_employee,
+            )
+            if not form.is_valid():
+                raise ValidationError("Select an eligible employee to add as a participant.")
+            add_execution_participant(
+                organization_context=organization_context,
+                branch_context=branch_context,
+                activity_id=activity.pk,
+                employee=form.cleaned_data["employee"],
+            )
+            messages.success(request, "Execution participant added.", extra_tags="execution")
+        else:
+            raise Http404
+    except (PermissionDenied, ValidationError) as error:
+        if isinstance(error, PermissionDenied):
+            raise
+        error_text = " ".join(error.messages)
+        if action == "start":
+            request.session[f"execution_start_form_{activity.public_id}"] = {
+                "data": {
+                    "quotation_revision": request.POST.get("quotation_revision", ""),
+                    "quotation_items": request.POST.getlist("quotation_items"),
+                },
+            }
+        messages.error(request, error_text, extra_tags="execution")
+
+    return redirect(
+        reverse(
+            "repairs:task_detail",
+            kwargs={
+                "organization_id": organization_id,
+                "branch_id": branch_id,
+                "public_id": order.public_id,
+                "task_public_id": task.public_id,
+            },
+        ) + "?tab=execution#repair-execution-section"
     )

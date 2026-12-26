@@ -328,3 +328,124 @@
 .authorization-submit-row .task-feedback .alert-icon{width:23px;height:23px;flex:0 0 23px;display:grid;place-items:center;border-radius:50%;background:#e5f0ed;color:#39766a;font-size:13px;font-weight:800}
 .authorization-submit-row .task-feedback .alert-error .alert-icon{background:#f2e8e8;color:#a05e64}
 @media(max-width:760px){.authorization-submit-row{align-items:stretch;flex-direction:column}.authorization-submit-row .button{width:100%}.authorization-submit-row .task-feedback{width:100%;min-width:0;flex-basis:auto}}
+
+
+/* Repair execution activities */
+.execution-intro{padding:0 22px 16px;color:#536477;font-size:14px;line-height:1.65}
+.execution-intro p{margin:0}
+.execution-form,.execution-history{margin:0 22px 22px;padding:20px;border:1px solid #e0e8e5;border-radius:11px;background:#fbfdfc}
+.execution-form h3,.execution-history>h3{margin:0 0 17px;color:#263d50;font-size:17px}
+.execution-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.execution-full-width{grid-column:1/-1}
+.execution-form .task-form-field{margin-bottom:14px}
+.execution-form .task-form-field input,.execution-form .task-form-field select,.execution-form .task-form-field textarea,.execution-inline-form select,.execution-participant-form select{width:100%;min-height:46px;padding:11px 13px;border:1px solid #d6ded9;border-radius:8px;font:inherit;font-size:14px;background:#fff}
+.execution-form .task-form-field textarea{min-height:90px}
+.execution-history{background:#fff}
+.execution-entry{padding:19px 0;border-top:1px solid #e9eeec}
+.execution-entry:first-of-type{border-top:0}
+.execution-entry-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.execution-entry-heading h4{margin:5px 0 0;color:#31485a;font-size:16px}
+.execution-type{color:#7c9997;font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase}
+.execution-description{margin:10px 0;color:#536477;font-size:14px;line-height:1.7;white-space:pre-wrap}
+.execution-meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:#788897;font-size:12px}
+.execution-meta strong{color:#526477}
+.execution-authorization-note{margin-top:13px;padding:11px 13px;border-left:3px solid #6ca58b;border-radius:6px;background:#f3f9f6;color:#456b59;font-size:12px;line-height:1.6}
+.execution-participants,.execution-result{margin-top:14px}
+.execution-participants>strong,.execution-result>strong{display:block;margin-bottom:7px;color:#43566a;font-size:13px}
+.execution-participants>div{display:flex;flex-wrap:wrap;gap:7px}
+.execution-participants span{padding:6px 10px;border:1px solid #e0e8e5;border-radius:20px;background:#f8fbfa;color:#536477;font-size:12px}
+.execution-result{padding:12px 14px;border:1px solid #edf0f3;border-radius:8px;background:#fbfcfd}
+.execution-result p{margin:0;color:#536477;font-size:13px;line-height:1.65;white-space:pre-wrap}
+.execution-inline-form{margin-top:15px;padding:16px;border:1px solid #e0e8e5;border-radius:9px;background:#f8fbfa}
+.execution-inline-form h5{margin:0 0 13px;color:#34485b;font-size:14px}
+.execution-inline-form .task-form-field{margin-bottom:13px}
+.execution-inline-form .task-form-field>label,.execution-participant-form>label{display:block;margin-bottom:7px;color:#43566a;font-size:13px;font-weight:700}
+.execution-inline-form textarea{width:100%;min-height:80px;padding:11px 13px;border:1px solid #d6ded9;border-radius:8px;font:inherit;font-size:14px}
+.execution-prerequisite-note{margin:8px 0 0;color:#936a36;font-size:12px;line-height:1.6}
+.execution-participant-form{display:flex;align-items:end;gap:10px;margin-top:12px;padding:13px;border:1px dashed #dce5e2;border-radius:8px}
+.execution-participant-form>label{flex:0 0 auto;margin:0}
+.execution-participant-form select{flex:1;min-width:0}
+.execution-feedback{margin:0 22px 18px}
+.execution-feedback .alert{display:flex;align-items:center;gap:10px;padding:10px 13px;border:1px solid #dce9e7;border-left:3px solid #7daea5;border-radius:8px;background:#f5faf9;color:#45645f;font-size:13px;font-weight:600;line-height:1.45}
+.execution-feedback .alert-success{border-left-color:#4b9b7b;background:#f3f9f6;color:#3d6857}
+.execution-feedback .alert-error{border-color:#eadfe0;border-left-color:#bd777d;background:#fbf6f6;color:#87575b}
+@media(max-width:760px){
+    .execution-intro{padding-right:14px;padding-left:14px}
+    .execution-form,.execution-history{margin-right:12px;margin-left:12px;padding:15px}
+    .execution-form-grid{grid-template-columns:1fr}
+    .execution-full-width{grid-column:auto}
+    .execution-entry-heading{align-items:flex-start;flex-direction:column}
+    .execution-participant-form{align-items:stretch;flex-direction:column}
+    .execution-participant-form select{width:100%}
+    .execution-feedback{margin-right:12px;margin-left:12px}
+}
+
+
+/* Repair task workflow navigation: separate planning and execution screens. */
+/* Clear, high-contrast navigation between the two task workflow screens. */
+.task-workflow-tabs{display:flex;align-items:stretch;gap:8px;margin:0 0 24px;padding:6px;border:1px solid #d8e1e8;border-radius:12px;background:#edf2f6}
+.task-workflow-tabs a{display:flex;flex:1;align-items:center;justify-content:center;min-height:48px;padding:12px 22px;border:1px solid #dce4eb;border-radius:8px;background:#fff;color:#405469;font-size:15px;font-weight:700;letter-spacing:.01em;text-decoration:none;transition:background .15s ease,color .15s ease,border-color .15s ease,box-shadow .15s ease}
+.task-workflow-tabs a:hover{border-color:#8bbdb7;background:#f2faf8;color:#126e67}
+.task-workflow-tabs a.is-active{border-color:#167c75;background:#167c75;color:#fff;box-shadow:0 2px 5px rgba(22,124,117,.2)}
+.task-workflow-tabs a:focus-visible{outline:3px solid rgba(22,124,117,.28);outline-offset:2px}
+@media(max-width:560px){.task-workflow-tabs{gap:5px;padding:5px}.task-workflow-tabs a{min-width:0;min-height:46px;padding:10px 8px;font-size:14px}}
+
+/* Clear feedback when an execution activity is started or updated. */
+.execution-feedback{scroll-margin-top:24px}
+.execution-empty-state{margin:0 22px 22px;padding:24px;border:1px dashed #cbd9d5;border-radius:10px;background:#f8fbfa;text-align:center}
+.execution-empty-state strong{display:block;color:#344b5c;font-size:15px}
+.execution-empty-state p{margin:7px 0 15px;color:#687b88;font-size:13px;line-height:1.6}
+.execution-inline-form .field-error{display:block;margin-top:5px;color:#a34f56;font-size:12px}
+@media(max-width:760px){.execution-empty-state{margin-right:12px;margin-left:12px;padding:18px}}
+.execution-inline-form .field-error{display:block;margin-top:5px;color:#a34f56;font-size:12px}
+
+#task-tab-panel[aria-busy="true"]{opacity:.62;pointer-events:none;transition:opacity .12s ease}
+
+/* Foldable execution activity history */
+.execution-history{border:3px solid #9eafa9}
+.execution-entry{padding:0;border-top:3px solid #9eafa9}
+.execution-entry:first-of-type{border-top:0}
+.execution-entry-summary{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 2px;cursor:pointer;list-style:none}
+.execution-entry-summary::-webkit-details-marker{display:none}
+.execution-entry-summary::marker{content:""}
+.execution-entry-summary:hover .execution-entry-heading h4{color:#167c75}
+.execution-entry-summary:focus-visible{outline:3px solid rgba(22,124,117,.25);outline-offset:3px;border-radius:7px}
+.execution-entry-toggle{flex:0 0 28px;width:28px;height:28px;border:1px solid #dce6e2;border-radius:50%;background:#f7faf9;position:relative}
+.execution-entry-toggle::before,.execution-entry-toggle::after{content:"";position:absolute;top:13px;left:8px;width:10px;height:2px;border-radius:2px;background:#58716c;transition:transform .15s ease}
+.execution-entry-toggle::after{transform:rotate(90deg)}
+.execution-entry[open] .execution-entry-toggle::after{transform:rotate(0)}
+.execution-entry-content{padding:0 2px 19px}
+@media(max-width:760px){.execution-entry-summary{align-items:flex-start}.execution-entry-summary .execution-entry-heading{flex:1;min-width:0;flex-direction:column;align-items:flex-start}}
+
+/* Start-execution dialog */
+.execution-start-trigger{margin-top:15px}
+.execution-start-dialog{width:min(560px,calc(100% - 32px));max-width:none;max-height:min(85vh,760px);overflow:auto;padding:0;border:2px solid #9eafa9;border-radius:14px;background:#fff;color:#34485b;box-shadow:0 18px 55px rgba(25,43,55,.28)}
+.execution-start-dialog::backdrop{background:rgba(22,36,47,.58);backdrop-filter:blur(2px)}
+.execution-dialog-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:21px 23px 13px;border-bottom:1px solid #e5ece9}
+.execution-dialog-heading h3{margin:5px 0 0;color:#263d50;font-size:20px}
+.execution-dialog-close{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid #dce6e2;border-radius:50%;background:#f7faf9;color:#536b65;font-size:25px;line-height:1;cursor:pointer}
+.execution-dialog-close:hover{border-color:#9eafa9;background:#edf4f1}
+.execution-dialog-intro{margin:0;padding:16px 23px 0;color:#536477;font-size:14px;line-height:1.6}
+.execution-start-dialog .execution-inline-form{margin:16px 20px 20px;padding:17px;border:0;background:#f8fbfa}
+.execution-start-dialog .execution-inline-form .task-form-field{margin-bottom:16px}
+.execution-dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:18px}
+.execution-start-dialog .execution-scope-field select{min-height:120px}
+@media(max-width:560px){.execution-dialog-heading{padding:17px 17px 12px}.execution-dialog-intro{padding:13px 17px 0}.execution-start-dialog .execution-inline-form{margin:13px 12px 12px;padding:13px}.execution-dialog-actions{flex-direction:column-reverse}.execution-dialog-actions .button{width:100%}}
+
+/* Compact, consistent checkboxes in the execution scope selector. */
+.execution-start-dialog .execution-scope-field ul{gap:9px;margin-top:10px}
+.execution-start-dialog .execution-scope-field li{padding:11px 13px}
+.execution-start-dialog .execution-scope-field li label{align-items:center;gap:11px}
+.execution-start-dialog .execution-scope-field li input[type="checkbox"]{appearance:auto;-webkit-appearance:checkbox;width:16px;min-width:16px;height:16px;min-height:16px;flex:0 0 16px;margin:0;padding:0;accent-color:#167c75;cursor:pointer}
+.execution-start-dialog[aria-busy="true"] .execution-dialog-actions{opacity:.65;pointer-events:none}
+.execution-started-state{display:flex;flex-direction:column;align-items:center;padding:42px 34px 36px;text-align:center}
+.execution-progress-indicator{position:relative;display:grid;place-items:center;width:78px;height:78px;margin:0 0 20px;border:3px solid #dcebe4;border-radius:50%;background:#f1f8f4}
+.execution-progress-indicator::before{content:"";position:absolute;inset:-3px;border:3px solid transparent;border-top-color:#27866d;border-right-color:#27866d;border-radius:50%;animation:execution-progress-spin 1.15s linear infinite}
+.execution-progress-indicator::after{content:"";width:18px;height:18px;border-radius:50%;background:#27866d;box-shadow:0 0 0 0 rgba(39,134,109,.28);animation:execution-progress-pulse 1.6s ease-out infinite}
+.execution-started-state .detail-kicker{color:#438a70;font-size:11px;font-weight:800;letter-spacing:1px}
+.execution-started-state h3{margin:9px 0 8px;color:#263d50;font-size:23px}
+.execution-started-state p{max-width:390px;margin:0 0 24px;color:#536477;font-size:14px;line-height:1.7}
+.execution-started-state .button{min-width:130px}
+@keyframes execution-progress-spin{to{transform:rotate(360deg)}}
+@keyframes execution-progress-pulse{0%{box-shadow:0 0 0 0 rgba(39,134,109,.28)}70%{box-shadow:0 0 0 13px rgba(39,134,109,0)}100%{box-shadow:0 0 0 0 rgba(39,134,109,0)}}
+@media(prefers-reduced-motion:reduce){.execution-progress-indicator::before,.execution-progress-indicator::after{animation:none}}

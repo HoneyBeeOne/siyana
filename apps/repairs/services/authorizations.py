@@ -277,8 +277,7 @@ def withdraw_customer_authorization(
             raise ValidationError(
                 "Authorization cannot be withdrawn after repair execution may have started."
             )
-        execution_manager = getattr(task, "execution_activities", None)
-        if execution_manager is not None and execution_manager.exists():
+        if task.execution_activities.filter(started_at__isnull=False).exists():
             raise ValidationError(
                 "Authorization cannot be withdrawn after repair execution has started."
             )

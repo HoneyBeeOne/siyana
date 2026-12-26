@@ -7,6 +7,17 @@ from .authorizations import (
     record_customer_decision,
     withdraw_customer_authorization,
 )
+from .execution import (
+    EXECUTION_MANAGE_PERMISSION,
+    EXECUTION_RESULT_PERMISSION,
+    EXECUTION_START_PERMISSION,
+    EXECUTION_VIEW_PERMISSION,
+    add_execution_participant,
+    create_execution_activity,
+    finish_execution_activity,
+    get_execution_eligible_employees,
+    start_execution_activity,
+)
 from .inspection import (
     DIAGNOSTICS_MANAGE_PERMISSION,
     add_diagnostic_finding,
@@ -33,6 +44,15 @@ __all__ = [
     "AUTHORIZATION_RECORD_PERMISSION",
     "AUTHORIZATION_WITHDRAW_PERMISSION",
     "AUTHORIZATION_VIEW_PERMISSION",
+    "EXECUTION_VIEW_PERMISSION",
+    "EXECUTION_MANAGE_PERMISSION",
+    "EXECUTION_START_PERMISSION",
+    "EXECUTION_RESULT_PERMISSION",
+    "add_execution_participant",
+    "create_execution_activity",
+    "finish_execution_activity",
+    "get_execution_eligible_employees",
+    "start_execution_activity",
     "get_task_authorization",
     "is_task_authorized",
     "record_customer_decision",

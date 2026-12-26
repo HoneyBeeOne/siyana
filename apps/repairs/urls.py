@@ -41,6 +41,16 @@ urlpatterns = [
         name="task_detail",
     ),
     path(
+        "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/<uuid:public_id>/tasks/<uuid:task_public_id>/execution/new/",
+        views.execution_activity_create,
+        name="execution_activity_create",
+    ),
+    path(
+        "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/<uuid:public_id>/tasks/<uuid:task_public_id>/execution/<uuid:activity_public_id>/",
+        views.execution_activity_action,
+        name="execution_activity_action",
+    ),
+    path(
         "organizations/<int:organization_id>/branches/<int:branch_id>/repairs/<uuid:public_id>/tasks/<uuid:task_public_id>/customer-decision/",
         views.customer_decision_create,
         name="customer_decision_create",
